@@ -1,0 +1,50 @@
+Stage 1 — Setup
+Phase 1.1 — App Skeleton
+Phase 1.2 — Asset Preparation
+
+Stage 2 — Template Integration
+Phase 2.1 — Base Layout Conversion
+Phase 2.2 — Section Partialization
+
+Stage 3 — Content Replacement
+Phase 3.1 — Core Messaging
+Phase 3.2 — Section Cleanup
+
+Stage 4 — Project Showcase........  HERE
+Phase 4.1 — Home Projects Section
+Phase 4.2 — SwingPay Detail Page
+Phase 4.3 — Project Linking
+
+Stage 5 — UI Refinement
+Phase 5.1 — Design Consistency
+Phase 5.2 — Readability Polish
+
+Stage 6 — Final Polish
+Phase 6.1 — Functional Review
+Phase 6.2 — Cleanup
+
+Stage 7 — Content Corrections
+Phase 7.1 — Link and CTA Copy Updates
+Phase 7.2 — Header and Contact Identity Updates
+
+Stage 8 — Detail Page Visual Polish
+Phase 8.1 — Alternating Section Bands (swingpay.ejs)
+Phase 8.2 — Card Height and Alignment Fixes
+Phase 8.3 — Breadcrumb, Navbar Copy Update
+Phase 8.4 — Responsive Band Overrides
+
+Stage 9 — Case Study Card Refactor
+Phase 9.1 — Engineering Decisions / System Design Content
+Phase 9.2 — Tech Stack and Key Features Clarity
+Phase 9.3 — Minimal Card Visual Hierarchy
+
+Stage 10 — SwingPay Case Study Refinement
+Phase 10.1 — Navbar Contrast and Active Link
+Phase 10.2 — Hero Messaging and Gradient Refinement
+Phase 10.3 — Screenshot Cards and Proof Section Update
+Phase 10.4 — CTA and Spacing Polish
+Phase 10.5 — Source Code CTA Button Standardization
+
+Stage 11 — Asset Path Migration (Non-Template)
+Phase 11.1 — Create main image folder
+Phase 11.2 — Migrate live app references to /img/main
