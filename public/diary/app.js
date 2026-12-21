@@ -29,11 +29,18 @@ const els = {
   lbDownload: $('#lbDownload'), lbMeta: $('#lbMeta'),
   lbMetaList: $('#lbMetaList'), lbPosterNote: $('#lbPosterNote'),
   lbInfo: $('#lbInfo'), loading: $('#loading'), toTop: $('#toTop'),
+  onThisDay: $('#onThisDay'), scrubber: $('#scrubber'),
+  scrubberThumb: $('#scrubberThumb'), scrubberLabel: $('#scrubberLabel'),
+  slideshowBtn: $('#slideshowBtn'), lbSlideshow: $('#lbSlideshow'),
+  lbZoomBadge: $('#lbZoomBadge'), slideshowBar: $('#slideshowBar'),
+  slideshowProgress: $('#slideshowProgress'), slideshowPaused: $('#slideshowPaused'),
 };
 
 let items = [];        // all items, newest first
 let visible = [];      // after search/filters — lightbox navigates this list
-let current = -1;      // index into visible while lightbox is open
+let current = -1;      // index into lbList while lightbox is open
+let lbList = [];       // list the lightbox navigates (visible, On-this-day, or a month)
+let otdItems = [];     // On-this-day items for today, newest year first
 const state = { query: '', type: 'all', year: 'all' };
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, {
@@ -138,6 +145,38 @@ function matches(item) {
   return true;
 }
 
+/* on-this-day:start */
+// Items taken on today's month/day in earlier years, newest first.
+// Feb 29 memories surface on Feb 28 in non-leap years.
+function onThisDayItems(list, today = new Date()) {
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  const leap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  return list.filter((i) => {
+    const [y, m, d] = i.takenAt.slice(0, 10).split('-');
+    if (Number(y) >= today.getFullYear()) return false;
+    if (m === mm && d === dd) return true;
+    return mm === '02' && dd === '28' && !leap(today.getFullYear()) && m === '02' && d === '29';
+  }).sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+}
+/* on-this-day:end */
+
+function renderOnThisDay() {
+  const filtering = state.query || state.type !== 'all' || state.year !== 'all';
+  otdItems = filtering ? [] : onThisDayItems(items);
+  els.onThisDay.hidden = otdItems.length === 0;
+  if (!otdItems.length) { els.onThisDay.innerHTML = ''; return; }
+  const thisYear = new Date().getFullYear();
+  const tiles = otdItems.map((item, idx) => {
+    const yearsAgo = thisYear - Number(item.takenAt.slice(0, 4));
+    return `<div class="otd-cell">${tileHtml(item, idx, 'otd')}
+      <span class="otd-label">${yearsAgo} year${yearsAgo === 1 ? '' : 's'} ago · ${item.takenAt.slice(0, 4)}</span></div>`;
+  }).join('');
+  els.onThisDay.innerHTML = `<div class="month-head otd-head"><h2>✦ On this day</h2>
+    <span class="month-count">${otdItems.length} memor${otdItems.length === 1 ? 'y' : 'ies'}</span></div>
+    <div class="otd-row">${tiles}</div>`;
+}
+
 function render() {
   visible = items.filter(matches);
   els.resultCount.textContent = visible.length === items.length
@@ -155,20 +194,24 @@ function render() {
   els.timeline.innerHTML = [...groups.entries()].map(([key, entries]) => {
     const label = fmtMonth(new Date(`${key}-15T12:00:00`));
     const tiles = entries.map(([item, idx]) => tileHtml(item, idx)).join('');
-    return `<section class="month">
+    return `<section class="month" data-key="${key}" data-label="${escapeHtml(label)}">
       <div class="month-head"><h2>${escapeHtml(label)}</h2>
-      <span class="month-count">${entries.length} item${entries.length === 1 ? '' : 's'}</span></div>
+      <span class="month-count">${entries.length} item${entries.length === 1 ? '' : 's'}</span>
+      <button class="month-play" data-month="${key}" aria-label="Play ${escapeHtml(label)} as slideshow" title="Slideshow">▶</button></div>
       <div class="grid">${tiles}</div></section>`;
   }).join('');
+  els.slideshowBtn.disabled = visible.length === 0;
+  renderOnThisDay();
+  updateScrubber();
 }
 
-function tileHtml(item, idx) {
+function tileHtml(item, idx, list = 'visible') {
   const ar = item.width && item.height ? (item.width / item.height).toFixed(3) : '1.333';
   const badge = item.type === 'video'
     ? `<span class="badge">▶ ${fmtDuration(item.durationSec)}</span>` : '';
   const fav = item.favorite ? '<span class="fav" title="Favorite">★</span>' : '';
   const caption = item.description || item.filename;
-  return `<button class="tile" style="--ar:${ar}" data-idx="${idx}"
+  return `<button class="tile" style="--ar:${ar}" data-idx="${idx}" data-list="${list}"
       aria-label="${escapeHtml(caption)}, ${escapeHtml(fmtDate(item.takenAt))}">
     <img src="${escapeHtml(resolveMediaUrl(item.thumbUrl))}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')">
     ${fav}${badge}
@@ -188,7 +231,8 @@ function setInfo(open) {
   els.lightbox.classList.toggle('info-open', open);
 }
 const infoOpen = () => !els.lbMeta.hidden;
-function openLightbox(idx, tileEl) {
+function openLightbox(idx, tileEl, list = visible) {
+  lbList = list;
   current = idx;
   lastTile = tileEl || null;
   setInfo(false);
@@ -199,6 +243,8 @@ function openLightbox(idx, tileEl) {
   $('#lbClose').focus({ preventScroll: true });
 }
 function closeLightbox() {
+  stopSlideshow();
+  resetZoom();
   setInfo(false);
   els.lightbox.hidden = true;
   document.body.style.overflow = '';
@@ -208,15 +254,16 @@ function closeLightbox() {
   if (lastTile) lastTile.focus({ preventScroll: true });
 }
 function step(delta) {
-  if (!visible.length) return;
-  current = (current + delta + visible.length) % visible.length;
+  if (!lbList.length) return;
+  current = (current + delta + lbList.length) % lbList.length;
   els.lightbox.classList.remove('slide-next', 'slide-prev');
   void els.lightbox.offsetWidth; // restart animation
   els.lightbox.classList.add(delta > 0 ? 'slide-next' : 'slide-prev');
   showCurrent();
 }
 function showCurrent() {
-  const item = visible[current];
+  const item = lbList[current];
+  resetZoom();
   if (!item) return;
   const isVideo = item.type === 'video';
   // Judge playability by filename: presign URLs hide the extension in ?key=.
@@ -238,13 +285,14 @@ function showCurrent() {
   }
   els.lbCaption.textContent =
     [item.description, fmtDate(item.takenAt)].filter(Boolean).join(' · ');
-  els.lbCounter.textContent = `${current + 1} / ${visible.length}`;
+  els.lbCounter.textContent = `${current + 1} / ${lbList.length}`;
   els.lbDownload.href = resolveMediaUrl(item.originalUrl || item.thumbUrl, { download: true });
   els.lbDownload.setAttribute('download', item.filename || 'download');
   renderMeta(item);
+  scheduleSlideshowAdvance(item);
   // Preload neighbours so arrow-key browsing feels instant.
   for (const d of [-1, 1]) {
-    const n = visible[(current + d + visible.length) % visible.length];
+    const n = lbList[(current + d + lbList.length) % lbList.length];
     if (n?.thumbUrl) new Image().src = resolveMediaUrl(n.thumbUrl);
   }
 }
@@ -270,11 +318,269 @@ function renderMeta(item) {
     `<dt>${escapeHtml(k)}</dt><dd>${k === 'Location' ? v : escapeHtml(v)}</dd>`).join('');
 }
 
+/* ---------------- pinch zoom (photos only) ---------------- */
+
+const zoom = { scale: 1, x: 0, y: 0 };
+let zoomBadgeTimer = null;
+function applyZoom(animate = false) {
+  els.lbImg.style.transition = animate ? 'transform .25s ease' : 'none';
+  els.lbImg.style.transform =
+    `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`;
+  els.lightbox.classList.toggle('zoomed', zoom.scale > 1.01);
+  if (zoom.scale > 1.01) {
+    els.lbZoomBadge.textContent = `${Math.round(zoom.scale * 100)}%`;
+    els.lbZoomBadge.hidden = false;
+    clearTimeout(zoomBadgeTimer);
+    zoomBadgeTimer = setTimeout(() => { els.lbZoomBadge.hidden = true; }, 900);
+  } else els.lbZoomBadge.hidden = true;
+}
+function clampZoom() {
+  zoom.scale = Math.min(5, Math.max(1, zoom.scale));
+  const w = els.lbImg.clientWidth || 0, h = els.lbImg.clientHeight || 0;
+  const maxX = (w * (zoom.scale - 1)) / 2, maxY = (h * (zoom.scale - 1)) / 2;
+  zoom.x = Math.min(maxX, Math.max(-maxX, zoom.x));
+  zoom.y = Math.min(maxY, Math.max(-maxY, zoom.y));
+  if (zoom.scale <= 1.01) { zoom.scale = 1; zoom.x = 0; zoom.y = 0; }
+}
+function resetZoom() {
+  zoom.scale = 1; zoom.x = 0; zoom.y = 0;
+  if (els.lbImg) applyZoom(false);
+}
+const zoomable = () => !els.lbImg.hidden && !els.lightbox.hidden;
+
+// Pointer gestures on the photo: 1 finger pans when zoomed, 2 fingers pinch,
+// double-tap toggles 1x/2.5x. Videos never get these handlers (native controls).
+const pointers = new Map();
+let pinchStart = null, panStart = null, lastTap = 0, suppressClickUntil = 0;
+els.lbImg.addEventListener('pointerdown', (e) => {
+  if (!zoomable()) return;
+  els.lbImg.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinchStart = { dist: Math.hypot(a.x - b.x, a.y - b.y), scale: zoom.scale,
+                   cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, x: zoom.x, y: zoom.y };
+    panStart = null;
+  } else if (pointers.size === 1 && zoom.scale > 1.01) {
+    panStart = { x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y, moved: false };
+  }
+});
+els.lbImg.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinchStart && pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    zoom.scale = pinchStart.scale * (Math.hypot(a.x - b.x, a.y - b.y) / pinchStart.dist);
+    zoom.x = pinchStart.x + ((a.x + b.x) / 2 - pinchStart.cx);
+    zoom.y = pinchStart.y + ((a.y + b.y) / 2 - pinchStart.cy);
+    clampZoom(); applyZoom();
+    suppressClickUntil = Date.now() + 350;
+  } else if (panStart && pointers.size === 1) {
+    zoom.x = panStart.zx + (e.clientX - panStart.x);
+    zoom.y = panStart.zy + (e.clientY - panStart.y);
+    if (Math.hypot(e.clientX - panStart.x, e.clientY - panStart.y) > 6) {
+      panStart.moved = true; suppressClickUntil = Date.now() + 350;
+    }
+    clampZoom(); applyZoom();
+  }
+});
+function endPointer(e) {
+  const wasPinch = !!pinchStart;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchStart = null;
+  if (pointers.size === 0) {
+    if (zoom.scale <= 1.01) { resetZoom(); applyZoom(true); }
+    // Double-tap / double-click toggles zoom (not after a pinch or pan).
+    const now = Date.now();
+    if (!wasPinch && !(panStart && panStart.moved) && e.type === 'pointerup') {
+      if (now - lastTap < 320) {
+        lastTap = 0; suppressClickUntil = now + 350;
+        if (zoom.scale > 1.01) resetZoom();
+        else {
+          zoom.scale = 2.5;
+          const r = els.lbImg.getBoundingClientRect();
+          zoom.x = (r.left + r.width / 2 - e.clientX) * 1.5;
+          zoom.y = (r.top + r.height / 2 - e.clientY) * 1.5;
+          clampZoom();
+        }
+        applyZoom(true);
+      } else lastTap = now;
+    }
+    panStart = null;
+  }
+}
+els.lbImg.addEventListener('pointerup', endPointer);
+els.lbImg.addEventListener('pointercancel', endPointer);
+els.lbImg.addEventListener('wheel', (e) => {
+  if (!zoomable()) return;
+  e.preventDefault();
+  zoom.scale *= e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  clampZoom(); applyZoom();
+}, { passive: false });
+els.lbImg.addEventListener('dragstart', (e) => e.preventDefault());
+
+/* ---------------- slideshow ---------------- */
+
+const show = { active: false, paused: false, timer: null };
+const PHOTO_MS = 4000, VIDEO_CAP_MS = 45000;
+function startSlideshow(list, startIdx = 0, tileEl = null) {
+  if (!list.length) return;
+  openLightbox(startIdx, tileEl, list);
+  show.active = true; show.paused = false;
+  els.lightbox.classList.add('slideshow');
+  els.lightbox.classList.remove('chrome-hidden');
+  setInfo(false);
+  els.lbSlideshow.textContent = '❚❚';
+  els.lbSlideshow.setAttribute('aria-pressed', 'true');
+  els.lbSlideshow.setAttribute('aria-label', 'Stop slideshow');
+  els.slideshowBar.hidden = false;
+  els.slideshowPaused.hidden = true;
+  scheduleSlideshowAdvance(lbList[current]);
+}
+function stopSlideshow() {
+  if (!show.active) return;
+  show.active = false; show.paused = false;
+  clearTimeout(show.timer);
+  els.lightbox.classList.remove('slideshow');
+  els.lbSlideshow.textContent = '▶';
+  els.lbSlideshow.setAttribute('aria-pressed', 'false');
+  els.lbSlideshow.setAttribute('aria-label', 'Play slideshow from here');
+  els.slideshowBar.hidden = true;
+  els.slideshowPaused.hidden = true;
+}
+function setSlideshowPaused(paused) {
+  if (!show.active) return;
+  show.paused = paused;
+  els.slideshowPaused.hidden = !paused;
+  if (paused) {
+    clearTimeout(show.timer);
+    els.slideshowProgress.style.transition = 'none';
+    if (!els.lbVideo.hidden) els.lbVideo.pause();
+  } else {
+    if (!els.lbVideo.hidden) els.lbVideo.play().catch(() => {});
+    scheduleSlideshowAdvance(lbList[current]);
+  }
+}
+function scheduleSlideshowAdvance(item) {
+  clearTimeout(show.timer);
+  if (!show.active || show.paused || !item) return;
+  const isVideo = !els.lbVideo.hidden;
+  let ms = PHOTO_MS;
+  if (isVideo) {
+    els.lbVideo.play().catch(() => {});
+    const dur = (item.durationSec || els.lbVideo.duration || 0) * 1000;
+    ms = Math.min(VIDEO_CAP_MS, dur > 0 ? dur + 400 : VIDEO_CAP_MS);
+  }
+  // Progress bar: restart, then animate to full over the item's slot.
+  const bar = els.slideshowProgress;
+  bar.style.transition = 'none'; bar.style.width = '0%';
+  void bar.offsetWidth;
+  bar.style.transition = `width ${ms}ms linear`; bar.style.width = '100%';
+  show.timer = setTimeout(() => {
+    if (!show.active || show.paused) return;
+    if (current >= lbList.length - 1) { stopSlideshow(); return; } // end: stay on last
+    step(1);
+  }, ms);
+}
+els.lbVideo.addEventListener('ended', () => {
+  if (!show.active || show.paused) return;
+  clearTimeout(show.timer);
+  if (current >= lbList.length - 1) stopSlideshow(); else step(1);
+});
+
+/* ---------------- timeline scrubber ---------------- */
+
+let scrubSections = [];
+function updateScrubber() {
+  scrubSections = [...els.timeline.querySelectorAll('.month')];
+  const docH = document.documentElement.scrollHeight;
+  els.scrubber.hidden = scrubSections.length < 3 || docH <= innerHeight * 1.5;
+  positionScrubberThumb();
+}
+function scrubFraction() {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  return max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+}
+function positionScrubberThumb() {
+  if (els.scrubber.hidden) return;
+  const f = scrubFraction();
+  els.scrubberThumb.style.top = `${f * 100}%`;
+  els.scrubber.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+}
+function scrubLabelAt(f) {
+  const targetY = f * (document.documentElement.scrollHeight - innerHeight) + innerHeight * 0.35;
+  let label = scrubSections[0]?.dataset.label || '';
+  for (const sec of scrubSections) {
+    if (sec.offsetTop <= targetY) label = sec.dataset.label; else break;
+  }
+  return label;
+}
+let scrubbing = false;
+function scrubTo(clientY) {
+  const r = els.scrubber.getBoundingClientRect();
+  const f = Math.min(1, Math.max(0, (clientY - r.top) / r.height));
+  const max = document.documentElement.scrollHeight - innerHeight;
+  scrollTo({ top: f * max, behavior: 'auto' });
+  els.scrubberLabel.textContent = scrubLabelAt(f);
+  els.scrubberLabel.hidden = false;
+  els.scrubberLabel.style.top = `${f * 100}%`;
+  els.scrubber.setAttribute('aria-valuetext', els.scrubberLabel.textContent);
+  positionScrubberThumb();
+}
+els.scrubber.addEventListener('pointerdown', (e) => {
+  scrubbing = true;
+  els.scrubber.setPointerCapture(e.pointerId);
+  els.scrubber.classList.add('active');
+  scrubTo(e.clientY);
+  e.preventDefault();
+});
+els.scrubber.addEventListener('pointermove', (e) => { if (scrubbing) scrubTo(e.clientY); });
+const endScrub = () => {
+  scrubbing = false;
+  els.scrubber.classList.remove('active');
+  els.scrubberLabel.hidden = true;
+};
+els.scrubber.addEventListener('pointerup', endScrub);
+els.scrubber.addEventListener('pointercancel', endScrub);
+els.scrubber.addEventListener('keydown', (e) => {
+  if (!['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const tops = scrubSections.map((sec) => sec.offsetTop - 130);
+  let idx = tops.findIndex((t) => t > scrollY + 4);
+  if (idx === -1) idx = tops.length;
+  const jump = e.key.startsWith('Page') ? 6 : 1;
+  let target = e.key === 'Home' ? 0
+    : e.key === 'End' ? tops.length - 1
+    : (e.key === 'ArrowDown' || e.key === 'PageDown')
+      ? Math.min(tops.length - 1, idx - 1 + jump)
+      : Math.max(0, idx - 1 - jump);
+  scrollTo({ top: tops[target], behavior: 'smooth' });
+  els.scrubberLabel.textContent = scrubSections[target]?.dataset.label || '';
+  els.scrubberLabel.hidden = false;
+  clearTimeout(els.scrubber._labelTimer);
+  els.scrubber._labelTimer = setTimeout(() => { els.scrubberLabel.hidden = true; }, 1200);
+});
+
 /* ---------------- events ---------------- */
 
-els.timeline.addEventListener('click', (e) => {
+function tileClick(e) {
+  const play = e.target.closest('.month-play');
+  if (play) {
+    const monthItems = visible.filter((i) => i.takenAt.startsWith(play.dataset.month));
+    startSlideshow(monthItems, 0, play);
+    return;
+  }
   const tile = e.target.closest('.tile');
-  if (tile) openLightbox(Number(tile.dataset.idx), tile);
+  if (!tile) return;
+  const list = tile.dataset.list === 'otd' ? otdItems : visible;
+  openLightbox(Number(tile.dataset.idx), tile, list);
+}
+els.timeline.addEventListener('click', tileClick);
+els.onThisDay.addEventListener('click', tileClick);
+els.slideshowBtn.addEventListener('click', () => startSlideshow(visible, 0));
+els.lbSlideshow.addEventListener('click', () => {
+  if (show.active) stopSlideshow();
+  else startSlideshow(lbList.length ? lbList : visible, Math.max(0, current));
 });
 let searchTimer = null;
 els.search.addEventListener('input', () => {
@@ -314,8 +620,10 @@ $('#lbNext').addEventListener('click', () => step(1));
 els.lbInfo.addEventListener('click', () => setInfo(!infoOpen()));
 $('#lbMetaClose').addEventListener('click', () => { setInfo(false); els.lbInfo.focus({ preventScroll: true }); });
 els.lbImg.addEventListener('click', () => {
+  if (Date.now() < suppressClickUntil) return; // was a pinch/pan/double-tap
+  if (show.active) { setSlideshowPaused(!show.paused); return; }
   if (infoOpen()) setInfo(false);
-  else els.lightbox.classList.toggle('chrome-hidden');
+  else if (zoom.scale <= 1.01) els.lightbox.classList.toggle('chrome-hidden');
 });
 els.lightbox.addEventListener('click', (e) => {
   if (e.target === els.lightbox) closeLightbox();
@@ -327,18 +635,24 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.key === 'Escape') { if (infoOpen()) setInfo(false); else closeLightbox(); }
+  if (e.key === 'Escape') {
+    if (infoOpen()) setInfo(false);
+    else if (show.active) stopSlideshow();
+    else closeLightbox();
+  }
+  else if (e.key === ' ' && show.active) { e.preventDefault(); setSlideshowPaused(!show.paused); }
   else if (e.key === 'ArrowRight') step(1);
   else if (e.key === 'ArrowLeft') step(-1);
   else if (e.key === 'Home') { current = 0; showCurrent(); }
-  else if (e.key === 'End') { current = visible.length - 1; showCurrent(); }
+  else if (e.key === 'End') { current = lbList.length - 1; showCurrent(); }
   else if (e.key.toLowerCase() === 'i' && !e.metaKey && !e.ctrlKey) setInfo(!infoOpen());
 });
 // Swipe: left/right = prev/next, down = close. Ignore gestures that start on
 // video controls, buttons, or the details panel so they keep working.
 let touchStart = null;
 els.lightbox.addEventListener('touchstart', (e) => {
-  if (e.target.closest('video, button, a, .meta-panel')) { touchStart = null; return; }
+  if (e.touches.length > 1 || zoom.scale > 1.01 ||
+      e.target.closest('video, button, a, .meta-panel')) { touchStart = null; return; }
   const t = e.touches[0];
   touchStart = { x: t.clientX, y: t.clientY };
 }, { passive: true });
@@ -349,12 +663,18 @@ els.lightbox.addEventListener('touchend', (e) => {
   touchStart = null;
   if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1);
   else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.4) {
-    if (infoOpen()) setInfo(false); else closeLightbox();
+    if (infoOpen()) setInfo(false);
+    else if (show.active) stopSlideshow();
+    else closeLightbox();
   }
 }, { passive: true });
 
 // Back-to-top button once the timeline is scrolled.
-addEventListener('scroll', () => { els.toTop.hidden = scrollY < 900; }, { passive: true });
+addEventListener('scroll', () => {
+  els.toTop.hidden = scrollY < 900;
+  positionScrubberThumb();
+}, { passive: true });
+addEventListener('resize', updateScrubber);
 els.toTop.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
 
 load();

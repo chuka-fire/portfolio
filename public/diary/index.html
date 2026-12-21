@@ -33,11 +33,18 @@
   <label class="year-label">Year
     <select id="yearFilter"><option value="all">All years</option></select>
   </label>
+  <button id="slideshowBtn" class="chip slideshow-btn" title="Play this view as a slideshow">▶ Slideshow</button>
   <span id="resultCount" class="result-count"></span>
 </nav>
 
 <div id="loading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading your diary…</div>
+<section id="onThisDay" class="on-this-day" hidden aria-label="On this day"></section>
 <main id="timeline" class="timeline" aria-live="polite"></main>
+<div id="scrubber" class="scrubber" hidden role="slider" tabindex="0"
+     aria-label="Jump through timeline by month" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="scrubber-track"><div id="scrubberThumb" class="scrubber-thumb"></div></div>
+  <div id="scrubberLabel" class="scrubber-label" hidden></div>
+</div>
 <div id="empty" class="empty" hidden>
   <p class="empty-icon" aria-hidden="true">⌕</p>
   <p class="empty-title">Nothing matches</p>
@@ -55,6 +62,7 @@
     <button id="lbClose" class="icon-btn" aria-label="Close (Esc)">✕</button>
     <span id="lbCounter" class="lb-counter"></span>
     <span class="lb-spacer"></span>
+    <button id="lbSlideshow" class="icon-btn" aria-label="Play slideshow from here" aria-pressed="false" title="Slideshow">▶</button>
     <button id="lbInfo" class="icon-btn" aria-label="Show details" aria-pressed="false" aria-expanded="false" aria-controls="lbMeta" title="Details (i)">ⓘ</button>
     <a id="lbDownload" class="icon-btn" download aria-label="Download original" title="Download original">⬇</a>
   </div>
@@ -65,6 +73,9 @@
     <div id="lbPosterNote" class="poster-note" hidden>This video format can’t play in the browser — use Download original.</div>
     <figcaption id="lbCaption" class="lb-caption"></figcaption>
   </figure>
+  <div id="lbZoomBadge" class="zoom-badge" hidden>100%</div>
+  <div id="slideshowBar" class="slideshow-bar" hidden><div id="slideshowProgress" class="slideshow-progress"></div></div>
+  <div id="slideshowPaused" class="slideshow-paused" hidden>❚❚ Paused — tap or press Space to resume</div>
   <button id="lbNext" class="nav-btn next" aria-label="Next (→)">›</button>
   <aside id="lbMeta" class="meta-panel" hidden aria-label="Photo details">
     <div class="meta-head">
