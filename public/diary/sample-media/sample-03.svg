@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#202124"/><stop offset=".62" stop-color="#3c4043"/>
+    <stop offset="1" stop-color="#8ab4f8"/></linearGradient></defs>
+  <rect width="1080" height="2400" fill="url(#sky)"/>
+  <circle cx="702" cy="696" r="97.2" fill="#e8eaed" opacity=".92"/>
+  <path d="M0 1728 Q 324 1200 594 1680 T 1080 1584 V 2400 H 0 Z" fill="#202124" opacity=".55"/>
+  <path d="M0 2064 Q 378 1632.0000000000002 756 2016 T 1080 1920 V 2400 H 0 Z" fill="#202124" opacity=".8"/>
+  <text x="36" y="2366" font-family="sans-serif" font-size="25.92" fill="#ffffff" opacity=".88">Screenshot — sample receipt</text>
+  <text x="36" y="52" font-family="sans-serif" font-size="19.439999999999998" font-weight="bold" fill="#fdd663">SAMPLE</text>
+</svg>

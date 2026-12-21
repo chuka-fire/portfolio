@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#33475b"/><stop offset=".62" stop-color="#7d9bb3"/>
+    <stop offset="1" stop-color="#dfeef7"/></linearGradient></defs>
+  <rect width="1080" height="1920" fill="url(#sky)"/>
+  <circle cx="810" cy="864" r="97.2" fill="#ffffff" opacity=".92"/>
+  <path d="M0 1382.3999999999999 Q 324 960 594 1344 T 1080 1267.2 V 1920 H 0 Z" fill="#33475b" opacity=".55"/>
+  <path d="M0 1651.2 Q 378 1305.6000000000001 756 1612.8 T 1080 1536 V 1920 H 0 Z" fill="#33475b" opacity=".8"/>
+  <text x="36" y="1886" font-family="sans-serif" font-size="25.92" fill="#ffffff" opacity=".88">Snowy street at night (sample video)</text>
+  <text x="36" y="52" font-family="sans-serif" font-size="19.439999999999998" font-weight="bold" fill="#fdd663">SAMPLE</text>
+</svg>

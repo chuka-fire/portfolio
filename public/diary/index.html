@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Diary</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%238ab4f8'/%3E%3Ccircle cx='50' cy='50' r='18' fill='%23131414'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">Photo Diary</span>
+    <span id="sampleBadge" class="sample-badge" hidden>SAMPLE DATA</span>
+  </div>
+  <div class="search-wrap">
+    <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+    <input id="search" type="search" placeholder="Search filename, description, or date — try “2025” or “beach”" autocomplete="off">
+    <button id="clearSearch" class="clear-search" hidden aria-label="Clear search">✕</button>
+  </div>
+  <div id="stats" class="stats" title="Library statistics"></div>
+</header>
+
+<nav class="filters" aria-label="Filters">
+  <div class="chip-group" id="typeFilters" role="group" aria-label="Media type">
+    <button class="chip active" data-type="all">All</button>
+    <button class="chip" data-type="photo">Photos</button>
+    <button class="chip" data-type="video">Videos</button>
+    <button class="chip" data-type="favorite">★ Favorites</button>
+  </div>
+  <label class="year-label">Year
+    <select id="yearFilter"><option value="all">All years</option></select>
+  </label>
+  <span id="resultCount" class="result-count"></span>
+</nav>
+
+<main id="timeline" class="timeline" aria-live="polite"></main>
+<div id="empty" class="empty" hidden>
+  <p class="empty-title">Nothing matches</p>
+  <p>Try a different search, or clear the filters.</p>
+  <button id="resetFilters" class="chip">Reset filters</button>
+</div>
+<div id="loadError" class="empty" hidden>
+  <p class="empty-title">Couldn’t load the library index</p>
+  <p id="loadErrorDetail"></p>
+  <p>Check that <code>diary/data/index.json</code> was deployed with this page.</p>
+</div>
+
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Media viewer">
+  <div class="lightbox-top">
+    <button id="lbClose" class="icon-btn" aria-label="Close (Esc)">✕</button>
+    <span id="lbCounter" class="lb-counter"></span>
+    <span class="lb-spacer"></span>
+    <button id="lbInfo" class="icon-btn" aria-label="Toggle details (i)" title="Details (i)">ⓘ</button>
+    <a id="lbDownload" class="icon-btn" download aria-label="Download original" title="Download original">⬇</a>
+  </div>
+  <button id="lbPrev" class="nav-btn prev" aria-label="Previous (←)">‹</button>
+  <figure class="lightbox-stage">
+    <img id="lbImg" alt="" hidden>
+    <video id="lbVideo" controls playsinline hidden></video>
+    <div id="lbPosterNote" class="poster-note" hidden>Sample video — poster only, no real file behind this yet.</div>
+    <figcaption id="lbCaption" class="lb-caption"></figcaption>
+  </figure>
+  <button id="lbNext" class="nav-btn next" aria-label="Next (→)">›</button>
+  <aside id="lbMeta" class="meta-panel" hidden>
+    <h2>Details</h2>
+    <dl id="lbMetaList"></dl>
+  </aside>
+</div>
+
+<footer class="footer">
+  Prototype — originals live in a private Backblaze B2 bucket; this page only ever
+  receives short-lived presigned URLs. Nothing here is public.
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
