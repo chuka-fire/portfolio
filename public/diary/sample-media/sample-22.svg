@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 1200 1600">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1a1a2e"/><stop offset=".62" stop-color="#3d3d5c"/>
+    <stop offset="1" stop-color="#8ab4f8"/></linearGradient></defs>
+  <rect width="1200" height="1600" fill="url(#sky)"/>
+  <circle cx="768" cy="736" r="108" fill="#fdd663" opacity=".92"/>
+  <path d="M0 1152 Q 360 800 660 1120 T 1200 1056 V 1600 H 0 Z" fill="#1a1a2e" opacity=".55"/>
+  <path d="M0 1376 Q 420 1088 840 1344 T 1200 1280 V 1600 H 0 Z" fill="#1a1a2e" opacity=".8"/>
+  <text x="36" y="1566" font-family="sans-serif" font-size="28.8" fill="#ffffff" opacity=".88">Old town alley</text>
+  <text x="36" y="52" font-family="sans-serif" font-size="21.599999999999998" font-weight="bold" fill="#fdd663">SAMPLE</text>
+</svg>

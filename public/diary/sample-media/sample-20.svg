@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#2b1055"/><stop offset=".62" stop-color="#7597de"/>
+    <stop offset="1" stop-color="#f9ab78"/></linearGradient></defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <circle cx="1036.8" cy="324" r="97.2" fill="#fdd663" opacity=".92"/>
+  <path d="M0 777.6 Q 576 540 1056 756 T 1920 712.8000000000001 V 1080 H 0 Z" fill="#2b1055" opacity=".55"/>
+  <path d="M0 928.8 Q 672 734.4000000000001 1344 907.1999999999999 T 1920 864 V 1080 H 0 Z" fill="#2b1055" opacity=".8"/>
+  <text x="36" y="1046" font-family="sans-serif" font-size="46.08" fill="#ffffff" opacity=".88">Rooftop sunset with friends</text>
+  <text x="36" y="52" font-family="sans-serif" font-size="34.559999999999995" font-weight="bold" fill="#fdd663">SAMPLE</text>
+</svg>
