@@ -10,12 +10,12 @@
 //     geo?: { lat, lng }, thumbUrl, originalUrl, sample?
 //   }]
 // }
-// thumbUrl / originalUrl are opaque to the UI: local paths for sample data,
-// and in production either thumbs/... paths inside this protected folder or
-// /api/diary/presign?key=media/... URLs, which the serverless function turns
-// into short-lived B2 presigned URLs (see ../README.md). resolveMediaUrl()
-// below adds redirect=1 (and download=1 for the download button) to presign
-// URLs so <img>/<video> tags follow them straight to B2.
+
+// Index loading: try the real index in private B2 first
+// (GET /api/diary/presign?key=data/index.json&redirect=1), fall back to the
+// bundled data/index.json sample. thumbUrl/originalUrl are opaque: bare B2
+// keys (media/…, thumbs/…), presign-endpoint URLs, or local sample paths —
+// resolveMediaUrl() normalizes all three.
 
 const $ = (sel) => document.querySelector(sel);
 const els = {
@@ -53,22 +53,45 @@ const fmtDuration = (s) => {
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Presign-endpoint URLs return JSON by default; media tags need the 302
-// redirect to B2 instead. Any other URL (sample files, local thumbs) is
-// passed through untouched.
+// Resolve an item URL to something an <img>/<video>/download can load:
+//   /api/diary/presign?key=…   -> add redirect=1 (302 to B2), download=1 if asked
+//   media/… | thumbs/… | data/… (bare B2 keys from ingest.mjs)
+//                              -> presign endpoint for that key
+//   anything else (sample-media/…, https://…) -> passed through untouched
+// The presign route is auth-protected and mints 10-minute B2 URLs, so real
+// originals/thumbnails/index never sit in this (public) repo.
 function resolveMediaUrl(url, { download = false } = {}) {
   if (!url) return url;
+  if (/^(media|thumbs|data)\//.test(url)) {
+    url = '/api/diary/presign?key=' + encodeURIComponent(url);
+  }
   if (!url.startsWith('/api/diary/presign')) return url;
   const sep = url.includes('?') ? '&' : '?';
   return url + sep + 'redirect=1' + (download ? '&download=1' : '');
 }
 
+async function fetchIndex(url) {
+  const res = await fetch(url, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+  const data = await res.json();
+  if (!data || !Array.isArray(data.items)) throw new Error(`No items array in ${url}`);
+  return data;
+}
+
 async function load() {
   try {
-    const res = await fetch('data/index.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`HTTP ${res.status} fetching data/index.json`);
-    const data = await res.json();
-    items = (data.items || []).slice().sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+    // Real library: index lives in private B2 at data/index.json, reached via
+    // the auth-protected presign route (302 -> short-lived presigned URL).
+    // Fallback: the bundled data/index.json (sample data in this repo, or a
+    // local preview) when B2 is not configured/published yet.
+    let data;
+    try {
+      data = await fetchIndex('/api/diary/presign?key=' +
+        encodeURIComponent('data/index.json') + '&redirect=1');
+    } catch {
+      data = await fetchIndex('data/index.json');
+    }
+    items = data.items.slice().sort((a, b) => b.takenAt.localeCompare(a.takenAt));
     els.sampleBadge.hidden = !(data.sample || items.some((i) => i.sample));
     buildYearFilter();
     buildStats();

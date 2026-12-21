@@ -23,7 +23,9 @@
 //     when they are unset, so the diary can never go public by accident.
 //   - The presign handler re-checks auth (defense in depth — this endpoint
 //     must never be an open URL minter).
-//   - Only keys under media/ or thumbs/ in the bucket; traversal rejected.
+//   - Only keys under media/, thumbs/ or data/ in the bucket (data/index.json
+//     is the diary index — it lives in B2, never in the public repo);
+//     traversal rejected.
 //   - B2 credentials stay server-side in env vars, never in the browser:
 //       B2_KEY_ID, B2_APPLICATION_KEY   (bucket-scoped, READ-ONLY key)
 //       B2_BUCKET                       e.g. chuka-photo-diary
@@ -39,7 +41,7 @@
 const crypto = require('node:crypto');
 
 const EXPIRES_SECONDS = 600; // 10 minutes
-const ALLOWED_PREFIXES = ['media/', 'thumbs/'];
+const ALLOWED_PREFIXES = ['media/', 'thumbs/', 'data/'];
 
 /* ---------------- basic auth ---------------- */
 
@@ -75,8 +77,7 @@ function checkAuth(authorizationHeader, env) {
 /* ---------------- key validation ---------------- */
 
 /**
- * A key is acceptable only if it is a clean relative path under media/ or
- * thumbs/: no leading slash, no backslashes, no empty/dot/dot-dot segments.
+ * A key is acceptable only if it is a clean relative path under media/, thumbs/ or data/: no leading slash, no backslashes, no empty/dot/dot-dot segments.
  * Returns the normalized key, or null when rejected.
  */
 function validateKey(rawKey) {
@@ -86,6 +87,8 @@ function validateKey(rawKey) {
   if (!ALLOWED_PREFIXES.some((prefix) => rawKey.startsWith(prefix))) return null;
   const segments = rawKey.split('/');
   if (segments.some((seg) => seg === '' || seg === '.' || seg === '..')) return null;
+  // Under data/ only the diary index itself is signable.
+  if (rawKey.startsWith('data/') && rawKey !== 'data/index.json') return null;
   return rawKey;
 }
 
@@ -233,7 +236,7 @@ function presignHandler(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const key = validateKey(url.searchParams.get('key'));
   if (!key) {
-    return sendJson(res, 400, { error: 'Invalid key (must be under media/ or thumbs/)' });
+    return sendJson(res, 400, { error: 'Invalid key (must be under media/, thumbs/ or data/)' });
   }
 
   const bucket = process.env.B2_BUCKET;
