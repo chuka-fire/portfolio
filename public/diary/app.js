@@ -28,6 +28,7 @@ const els = {
   lbCaption: $('#lbCaption'), lbCounter: $('#lbCounter'),
   lbDownload: $('#lbDownload'), lbMeta: $('#lbMeta'),
   lbMetaList: $('#lbMetaList'), lbPosterNote: $('#lbPosterNote'),
+  lbInfo: $('#lbInfo'), loading: $('#loading'), toTop: $('#toTop'),
 };
 
 let items = [];        // all items, newest first
@@ -96,7 +97,9 @@ async function load() {
     buildYearFilter();
     buildStats();
     render();
+    els.loading.hidden = true;
   } catch (err) {
+    els.loading.hidden = true;
     els.loadError.hidden = false;
     els.loadErrorDetail.textContent = err.message;
   }
@@ -167,7 +170,7 @@ function tileHtml(item, idx) {
   const caption = item.description || item.filename;
   return `<button class="tile" style="--ar:${ar}" data-idx="${idx}"
       aria-label="${escapeHtml(caption)}, ${escapeHtml(fmtDate(item.takenAt))}">
-    <img src="${escapeHtml(resolveMediaUrl(item.thumbUrl))}" alt="" loading="lazy" decoding="async">
+    <img src="${escapeHtml(resolveMediaUrl(item.thumbUrl))}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')">
     ${fav}${badge}
     <span class="tile-caption">${escapeHtml(caption)}</span>
   </button>`;
@@ -175,23 +178,41 @@ function tileHtml(item, idx) {
 
 /* ---------------- lightbox ---------------- */
 
-function openLightbox(idx) {
+let lastTile = null;
+function setInfo(open) {
+  els.lbMeta.hidden = !open;
+  els.lbInfo.setAttribute('aria-pressed', String(open));
+  els.lbInfo.setAttribute('aria-expanded', String(open));
+  els.lbInfo.setAttribute('aria-label', open ? 'Hide details' : 'Show details');
+  els.lbInfo.classList.toggle('active', open);
+  els.lightbox.classList.toggle('info-open', open);
+}
+const infoOpen = () => !els.lbMeta.hidden;
+function openLightbox(idx, tileEl) {
   current = idx;
+  lastTile = tileEl || null;
+  setInfo(false);
+  els.lightbox.classList.remove('chrome-hidden');
   els.lightbox.hidden = false;
   document.body.style.overflow = 'hidden';
   showCurrent();
-  $('#lbClose').focus();
+  $('#lbClose').focus({ preventScroll: true });
 }
 function closeLightbox() {
+  setInfo(false);
   els.lightbox.hidden = true;
   document.body.style.overflow = '';
   els.lbVideo.pause();
   els.lbVideo.removeAttribute('src');
   current = -1;
+  if (lastTile) lastTile.focus({ preventScroll: true });
 }
 function step(delta) {
   if (!visible.length) return;
   current = (current + delta + visible.length) % visible.length;
+  els.lightbox.classList.remove('slide-next', 'slide-prev');
+  void els.lightbox.offsetWidth; // restart animation
+  els.lightbox.classList.add(delta > 0 ? 'slide-next' : 'slide-prev');
   showCurrent();
 }
 function showCurrent() {
@@ -199,8 +220,10 @@ function showCurrent() {
   if (!item) return;
   const isVideo = item.type === 'video';
   // Judge playability by filename: presign URLs hide the extension in ?key=.
+  const urlExt = (item.originalUrl || '').split('?')[0].match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
   const playable = isVideo && item.originalUrl &&
-    /\.(mp4|webm|mov)$/i.test(item.filename || item.originalUrl);
+    (urlExt ? ['mp4', 'webm', 'mov'].includes(urlExt)
+            : /\.(mp4|webm|mov)$/i.test(item.filename || ''));
 
   els.lbVideo.pause();
   els.lbImg.hidden = playable;
@@ -251,12 +274,14 @@ function renderMeta(item) {
 
 els.timeline.addEventListener('click', (e) => {
   const tile = e.target.closest('.tile');
-  if (tile) openLightbox(Number(tile.dataset.idx));
+  if (tile) openLightbox(Number(tile.dataset.idx), tile);
 });
+let searchTimer = null;
 els.search.addEventListener('input', () => {
   state.query = els.search.value.trim();
   els.clearSearch.hidden = !state.query;
-  render();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(render, 120);
 });
 els.clearSearch.addEventListener('click', () => {
   els.search.value = ''; state.query = ''; els.clearSearch.hidden = true; render();
@@ -266,23 +291,32 @@ els.typeFilters.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-type]');
   if (!btn) return;
   state.type = btn.dataset.type;
-  els.typeFilters.querySelectorAll('.chip').forEach((c) =>
-    c.classList.toggle('active', c === btn));
+  els.typeFilters.querySelectorAll('.chip').forEach((c) => {
+    c.classList.toggle('active', c === btn);
+    c.setAttribute('aria-pressed', String(c === btn));
+  });
   render();
 });
 els.year.addEventListener('change', () => { state.year = els.year.value; render(); });
 $('#resetFilters').addEventListener('click', () => {
   state.query = ''; state.type = 'all'; state.year = 'all';
   els.search.value = ''; els.year.value = 'all'; els.clearSearch.hidden = true;
-  els.typeFilters.querySelectorAll('.chip').forEach((c) =>
-    c.classList.toggle('active', c.dataset.type === 'all'));
+  els.typeFilters.querySelectorAll('.chip').forEach((c) => {
+    c.classList.toggle('active', c.dataset.type === 'all');
+    c.setAttribute('aria-pressed', String(c.dataset.type === 'all'));
+  });
   render();
 });
 
 $('#lbClose').addEventListener('click', closeLightbox);
 $('#lbPrev').addEventListener('click', () => step(-1));
 $('#lbNext').addEventListener('click', () => step(1));
-$('#lbInfo').addEventListener('click', () => { els.lbMeta.hidden = !els.lbMeta.hidden; });
+els.lbInfo.addEventListener('click', () => setInfo(!infoOpen()));
+$('#lbMetaClose').addEventListener('click', () => { setInfo(false); els.lbInfo.focus({ preventScroll: true }); });
+els.lbImg.addEventListener('click', () => {
+  if (infoOpen()) setInfo(false);
+  else els.lightbox.classList.toggle('chrome-hidden');
+});
 els.lightbox.addEventListener('click', (e) => {
   if (e.target === els.lightbox) closeLightbox();
 });
@@ -293,19 +327,34 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.key === 'Escape') closeLightbox();
+  if (e.key === 'Escape') { if (infoOpen()) setInfo(false); else closeLightbox(); }
   else if (e.key === 'ArrowRight') step(1);
   else if (e.key === 'ArrowLeft') step(-1);
-  else if (e.key.toLowerCase() === 'i') els.lbMeta.hidden = !els.lbMeta.hidden;
+  else if (e.key === 'Home') { current = 0; showCurrent(); }
+  else if (e.key === 'End') { current = visible.length - 1; showCurrent(); }
+  else if (e.key.toLowerCase() === 'i' && !e.metaKey && !e.ctrlKey) setInfo(!infoOpen());
 });
-// Basic swipe support on touch devices.
-let touchX = null;
-els.lightbox.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
-els.lightbox.addEventListener('touchend', (e) => {
-  if (touchX == null) return;
-  const dx = e.changedTouches[0].clientX - touchX;
-  if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1);
-  touchX = null;
+// Swipe: left/right = prev/next, down = close. Ignore gestures that start on
+// video controls, buttons, or the details panel so they keep working.
+let touchStart = null;
+els.lightbox.addEventListener('touchstart', (e) => {
+  if (e.target.closest('video, button, a, .meta-panel')) { touchStart = null; return; }
+  const t = e.touches[0];
+  touchStart = { x: t.clientX, y: t.clientY };
 }, { passive: true });
+els.lightbox.addEventListener('touchend', (e) => {
+  if (!touchStart) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1);
+  else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+    if (infoOpen()) setInfo(false); else closeLightbox();
+  }
+}, { passive: true });
+
+// Back-to-top button once the timeline is scrolled.
+addEventListener('scroll', () => { els.toTop.hidden = scrollY < 900; }, { passive: true });
+els.toTop.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
 
 load();
