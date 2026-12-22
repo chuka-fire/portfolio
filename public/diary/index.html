@@ -34,6 +34,11 @@
     <select id="yearFilter"><option value="all">All years</option></select>
   </label>
   <button id="slideshowBtn" class="chip slideshow-btn" title="Play this view as a slideshow">▶ Slideshow</button>
+  <label class="year-label">Folder
+    <select id="folderFilter" aria-label="View folder or trash"><option value="all">All items</option><option value="trash">🗑 Trash</option></select>
+  </label>
+  <button id="selectBtn" class="chip" aria-pressed="false" title="Select multiple items (or long-press a photo)">☑ Select</button>
+  <button id="organizeBtn" class="chip" title="Folders, export and import your organization">Organize</button>
   <span id="resultCount" class="result-count"></span>
 </nav>
 
@@ -63,6 +68,7 @@
     <span id="lbCounter" class="lb-counter"></span>
     <span class="lb-spacer"></span>
     <button id="lbSlideshow" class="icon-btn" aria-label="Play slideshow from here" aria-pressed="false" title="Slideshow">▶</button>
+    <button id="lbFav" class="icon-btn" aria-label="Favorite" aria-pressed="false" title="Favorite">☆</button>
     <button id="lbInfo" class="icon-btn" aria-label="Show details" aria-pressed="false" aria-expanded="false" aria-controls="lbMeta" title="Details (i)">ⓘ</button>
     <a id="lbDownload" class="icon-btn" download aria-label="Download original" title="Download original">⬇</a>
   </div>
@@ -85,6 +91,47 @@
     <dl id="lbMetaList"></dl>
   </aside>
 </div>
+
+<div id="actionBar" class="action-bar" hidden role="toolbar" aria-label="Selection actions">
+  <span id="selCount" class="sel-count" role="status">0 selected</span>
+  <button id="actFolder" class="action-btn">📁 Folder</button>
+  <button id="actFav" class="action-btn">★ Favorite</button>
+  <button id="actHide" class="action-btn">🗑 Hide</button>
+  <button id="actDownload" class="action-btn">⬇ Download</button>
+  <button id="actShare" class="action-btn">⤴ Share list</button>
+  <button id="actClear" class="action-btn">Clear</button>
+  <button id="actDone" class="action-btn primary">Done</button>
+</div>
+
+<dialog id="folderSheet" class="sheet" aria-label="Add selected items to a folder">
+  <div class="sheet-head"><h2>Add to folder</h2><button class="icon-btn sheet-close" data-close aria-label="Close">✕</button></div>
+  <p class="sheet-note" id="folderSheetNote"></p>
+  <div id="folderList" class="folder-list"></div>
+  <form id="newFolderForm" class="new-folder">
+    <input id="newFolderName" type="text" placeholder="New folder name" maxlength="60" autocomplete="off" aria-label="New folder name">
+    <button class="chip active" type="submit">Create &amp; add</button>
+  </form>
+  <button id="removeFromFolder" class="chip danger" hidden>Remove selected from this folder</button>
+</dialog>
+
+<dialog id="organizeSheet" class="sheet" aria-label="Organize">
+  <div class="sheet-head"><h2>Organize</h2><button class="icon-btn sheet-close" data-close aria-label="Close">✕</button></div>
+  <p class="sheet-note">Folders, favorites and hidden items are saved on this device.
+  Export a backup JSON to move them to another device (or sync to B2 later). Hiding never deletes originals.</p>
+  <div id="organizeFolderList" class="folder-list"></div>
+  <form id="orgNewFolderForm" class="new-folder">
+    <input id="orgNewFolderName" type="text" placeholder="New folder name" maxlength="60" autocomplete="off" aria-label="New folder name">
+    <button class="chip active" type="submit">Create folder</button>
+  </form>
+  <div class="sheet-actions">
+    <button id="exportOrg" class="chip">⬇ Export organization JSON</button>
+    <label class="chip file-chip">⬆ Import JSON<input id="importOrg" type="file" accept="application/json,.json" hidden></label>
+    <button id="viewTrash" class="chip">🗑 View trash (<span id="trashCount">0</span>)</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" hidden role="status"><span id="toastText"></span>
+  <button id="toastUndo" class="toast-undo" hidden>Undo</button></div>
 
 <button id="toTop" class="to-top" hidden aria-label="Back to top">↑</button>
 <footer class="footer">

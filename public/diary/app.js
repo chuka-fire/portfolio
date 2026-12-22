@@ -34,6 +34,12 @@ const els = {
   slideshowBtn: $('#slideshowBtn'), lbSlideshow: $('#lbSlideshow'),
   lbZoomBadge: $('#lbZoomBadge'), slideshowBar: $('#slideshowBar'),
   slideshowProgress: $('#slideshowProgress'), slideshowPaused: $('#slideshowPaused'),
+  selectBtn: $('#selectBtn'), folderFilter: $('#folderFilter'),
+  organizeBtn: $('#organizeBtn'), actionBar: $('#actionBar'),
+  selCount: $('#selCount'), folderSheet: $('#folderSheet'),
+  organizeSheet: $('#organizeSheet'), folderList: $('#folderList'),
+  organizeFolderList: $('#organizeFolderList'), toast: $('#toast'),
+  toastText: $('#toastText'), toastUndo: $('#toastUndo'), lbFav: $('#lbFav'),
 };
 
 let items = [];        // all items, newest first
@@ -41,7 +47,43 @@ let visible = [];      // after search/filters — lightbox navigates this list
 let current = -1;      // index into lbList while lightbox is open
 let lbList = [];       // list the lightbox navigates (visible, On-this-day, or a month)
 let otdItems = [];     // On-this-day items for today, newest year first
-const state = { query: '', type: 'all', year: 'all' };
+const state = { query: '', type: 'all', year: 'all', view: 'all' }; // view: all | trash | folder:<id>
+
+/* ---------------- organization state (localStorage) ----------------
+   The index is static JSON and originals live in private B2, so folders,
+   favorite overrides and soft-delete (hide) live client-side and can be
+   exported/imported as JSON (later: synced to B2 as data/organize.json).
+   Hiding NEVER deletes a B2 object; trash is just a filtered view. */
+const ORG_KEY = 'photo-diary-org-v1';
+let org = { v: 1, folders: [], assignments: {}, favorites: {}, hidden: {}, updatedAt: null };
+try {
+  const saved = JSON.parse(localStorage.getItem(ORG_KEY) || 'null');
+  if (saved && saved.v === 1) org = { ...org, ...saved };
+} catch { /* corrupted/blocked storage: start fresh, export still works */ }
+function saveOrg() {
+  org.updatedAt = new Date().toISOString();
+  try { localStorage.setItem(ORG_KEY, JSON.stringify(org)); }
+  catch { toast('Could not save organization on this device (storage full/blocked). Export a JSON backup.'); }
+}
+const isFav = (item) => item.id in org.favorites ? !!org.favorites[item.id] : !!item.favorite;
+const isHidden = (item) => !!org.hidden[item.id];
+const foldersOf = (item) => org.assignments[item.id] || [];
+const folderById = (id) => org.folders.find((f) => f.id === id);
+const itemById = (id) => items.find((i) => i.id === id);
+function sanitizeOrg(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('Not an organization file');
+  const clean = { v: 1, folders: [], assignments: {}, favorites: {}, hidden: {}, updatedAt: raw.updatedAt || null };
+  for (const f of Array.isArray(raw.folders) ? raw.folders : []) {
+    if (f && typeof f.id === 'string' && typeof f.name === 'string' && f.name.trim())
+      clean.folders.push({ id: f.id.slice(0, 80), name: f.name.trim().slice(0, 60), createdAt: f.createdAt || null });
+  }
+  const known = new Set(clean.folders.map((f) => f.id));
+  for (const [id, list] of Object.entries(raw.assignments || {}))
+    if (Array.isArray(list)) { const v = list.filter((x) => known.has(x)); if (v.length) clean.assignments[id] = [...new Set(v)]; }
+  for (const [id, v] of Object.entries(raw.favorites || {})) clean.favorites[id] = !!v;
+  for (const [id, v] of Object.entries(raw.hidden || {})) if (v) clean.hidden[id] = typeof v === 'string' ? v : true;
+  return clean;
+}
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, {
   weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
@@ -102,6 +144,7 @@ async function load() {
     items = data.items.slice().sort((a, b) => b.takenAt.localeCompare(a.takenAt));
     els.sampleBadge.hidden = !(data.sample || items.some((i) => i.sample));
     buildYearFilter();
+    buildFolderFilter();
     buildStats();
     render();
     els.loading.hidden = true;
@@ -131,9 +174,11 @@ function buildStats() {
 }
 
 function matches(item) {
+  if (state.view === 'trash' ? !isHidden(item) : isHidden(item)) return false;
+  if (state.view.startsWith('folder:') && !foldersOf(item).includes(state.view.slice(7))) return false;
   if (state.type === 'photo' && item.type !== 'photo') return false;
   if (state.type === 'video' && item.type !== 'video') return false;
-  if (state.type === 'favorite' && !item.favorite) return false;
+  if (state.type === 'favorite' && !isFav(item)) return false;
   if (state.year !== 'all' && !item.takenAt.startsWith(state.year)) return false;
   if (state.query) {
     const hay = [item.filename, item.description, item.takenAt.slice(0, 10),
@@ -162,8 +207,8 @@ function onThisDayItems(list, today = new Date()) {
 /* on-this-day:end */
 
 function renderOnThisDay() {
-  const filtering = state.query || state.type !== 'all' || state.year !== 'all';
-  otdItems = filtering ? [] : onThisDayItems(items);
+  const filtering = state.query || state.type !== 'all' || state.year !== 'all' || state.view !== 'all';
+  otdItems = filtering ? [] : onThisDayItems(items.filter((i) => !isHidden(i)));
   els.onThisDay.hidden = otdItems.length === 0;
   if (!otdItems.length) { els.onThisDay.innerHTML = ''; return; }
   const thisYear = new Date().getFullYear();
@@ -197,6 +242,7 @@ function render() {
     return `<section class="month" data-key="${key}" data-label="${escapeHtml(label)}">
       <div class="month-head"><h2>${escapeHtml(label)}</h2>
       <span class="month-count">${entries.length} item${entries.length === 1 ? '' : 's'}</span>
+      <button class="month-select" data-select-month="${key}" aria-label="Select all in ${escapeHtml(label)}" title="Select all in month">☑</button>
       <button class="month-play" data-month="${key}" aria-label="Play ${escapeHtml(label)} as slideshow" title="Slideshow">▶</button></div>
       <div class="grid">${tiles}</div></section>`;
   }).join('');
@@ -209,12 +255,16 @@ function tileHtml(item, idx, list = 'visible') {
   const ar = item.width && item.height ? (item.width / item.height).toFixed(3) : '1.333';
   const badge = item.type === 'video'
     ? `<span class="badge">▶ ${fmtDuration(item.durationSec)}</span>` : '';
-  const fav = item.favorite ? '<span class="fav" title="Favorite">★</span>' : '';
+  const fav = isFav(item) ? '<span class="fav" title="Favorite">★</span>' : '';
+  const inFolders = foldersOf(item).length;
+  const folderBadge = inFolders ? `<span class="folder-badge" title="In ${inFolders} folder${inFolders === 1 ? '' : 's'}">📁${inFolders > 1 ? inFolders : ''}</span>` : '';
+  const selected = selectedIds.has(item.id);
   const caption = item.description || item.filename;
-  return `<button class="tile" style="--ar:${ar}" data-idx="${idx}" data-list="${list}"
-      aria-label="${escapeHtml(caption)}, ${escapeHtml(fmtDate(item.takenAt))}">
-    <img src="${escapeHtml(resolveMediaUrl(item.thumbUrl))}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')">
-    ${fav}${badge}
+  return `<button class="tile${selected ? ' selected' : ''}" style="--ar:${ar}" data-idx="${idx}" data-list="${list}" data-id="${escapeHtml(item.id)}"
+      aria-pressed="${selected}" aria-label="${escapeHtml(caption)}, ${escapeHtml(fmtDate(item.takenAt))}">
+    <img src="${escapeHtml(resolveMediaUrl(item.thumbUrl))}" alt="" loading="lazy" decoding="async" onload="this.classList.add('loaded')" draggable="false">
+    <span class="check" aria-hidden="true">✓</span>
+    ${fav}${folderBadge}${badge}
     <span class="tile-caption">${escapeHtml(caption)}</span>
   </button>`;
 }
@@ -288,6 +338,9 @@ function showCurrent() {
   els.lbCounter.textContent = `${current + 1} / ${lbList.length}`;
   els.lbDownload.href = resolveMediaUrl(item.originalUrl || item.thumbUrl, { download: true });
   els.lbDownload.setAttribute('download', item.filename || 'download');
+  els.lbFav.textContent = isFav(item) ? '★' : '☆';
+  els.lbFav.setAttribute('aria-pressed', String(isFav(item)));
+  els.lbFav.classList.toggle('active', isFav(item));
   renderMeta(item);
   scheduleSlideshowAdvance(item);
   // Preload neighbours so arrow-key browsing feels instant.
@@ -306,7 +359,10 @@ function renderMeta(item) {
   ];
   if (item.type === 'video') rows.push(['Duration', fmtDuration(item.durationSec) || '—']);
   if (item.description) rows.push(['Description', item.description]);
-  if (item.favorite) rows.push(['Favorite', '★ Yes']);
+  if (isFav(item)) rows.push(['Favorite', '★ Yes']);
+  const itemFolders = foldersOf(item).map((id) => folderById(id)?.name).filter(Boolean);
+  if (itemFolders.length) rows.push(['Folders', itemFolders.join(', ')]);
+  if (isHidden(item)) rows.push(['Status', 'In trash (hidden — original kept)']);
   if (item.geo?.lat != null && item.geo?.lng != null) {
     const { lat, lng } = item.geo;
     rows.push(['Location',
@@ -561,9 +617,318 @@ els.scrubber.addEventListener('keydown', (e) => {
   els.scrubber._labelTimer = setTimeout(() => { els.scrubberLabel.hidden = true; }, 1200);
 });
 
+
+/* ---------------- multi-select + organize ---------------- */
+
+const selectedIds = new Set();
+let selectMode = false;
+let lastSelectedIdx = null; // for shift-click ranges in `visible`
+
+function toast(msg, undoFn = null) {
+  els.toastText.textContent = msg;
+  els.toast.hidden = false;
+  els.toastUndo.hidden = !undoFn;
+  els.toastUndo.onclick = () => { els.toast.hidden = true; undoFn?.(); };
+  clearTimeout(els.toast._t);
+  els.toast._t = setTimeout(() => { els.toast.hidden = true; }, undoFn ? 7000 : 3500);
+}
+function setSelectMode(on) {
+  selectMode = on;
+  document.body.classList.toggle('select-mode', on);
+  els.selectBtn.classList.toggle('active', on);
+  els.selectBtn.setAttribute('aria-pressed', String(on));
+  els.actionBar.hidden = !on;
+  if (!on) { selectedIds.clear(); lastSelectedIdx = null; refreshTileSelection(); }
+  updateActionBar();
+}
+function updateActionBar() {
+  const n = selectedIds.size;
+  els.selCount.textContent = `${n} selected`;
+  const inTrash = state.view === 'trash';
+  $('#actHide').textContent = inTrash ? '↩ Restore' : '🗑 Hide';
+  for (const id of ['actFolder', 'actFav', 'actHide', 'actDownload', 'actShare', 'actClear'])
+    $('#' + id).disabled = n === 0;
+  if (n) {
+    const sel = [...selectedIds].map(itemById).filter(Boolean);
+    $('#actFav').textContent = sel.every(isFav) ? '☆ Unfavorite' : '★ Favorite';
+  }
+}
+function refreshTileSelection() {
+  document.querySelectorAll('.tile[data-id]').forEach((t) => {
+    const on = selectedIds.has(t.dataset.id);
+    t.classList.toggle('selected', on);
+    t.setAttribute('aria-pressed', String(on));
+  });
+  updateActionBar();
+}
+function setSelected(id, on) {
+  if (on) selectedIds.add(id); else selectedIds.delete(id);
+  document.querySelectorAll(`.tile[data-id="${CSS.escape(id)}"]`).forEach((t) => {
+    t.classList.toggle('selected', on);
+    t.setAttribute('aria-pressed', String(on));
+  });
+  updateActionBar();
+}
+const toggleSelected = (id) => setSelected(id, !selectedIds.has(id));
+
+function buildFolderFilter() {
+  const cur = state.view;
+  els.folderFilter.innerHTML = '<option value="all">All items</option>' +
+    org.folders.map((f) => {
+      const n = Object.values(org.assignments).filter((l) => l.includes(f.id)).length;
+      return `<option value="folder:${escapeHtml(f.id)}">📁 ${escapeHtml(f.name)} (${n})</option>`;
+    }).join('') +
+    `<option value="trash">🗑 Trash (${Object.keys(org.hidden).length})</option>`;
+  els.folderFilter.value = [...els.folderFilter.options].some((o) => o.value === cur) ? cur : 'all';
+  state.view = els.folderFilter.value;
+  $('#trashCount').textContent = Object.keys(org.hidden).length;
+}
+function createFolder(name) {
+  name = name.trim().slice(0, 60);
+  if (!name) return null;
+  const existing = org.folders.find((f) => f.name.toLowerCase() === name.toLowerCase());
+  if (existing) return existing;
+  const folder = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+                   name, createdAt: new Date().toISOString() };
+  org.folders.push(folder); saveOrg(); buildFolderFilter();
+  return folder;
+}
+function addSelectedToFolder(folder) {
+  let added = 0;
+  for (const id of selectedIds) {
+    const list = org.assignments[id] || (org.assignments[id] = []);
+    if (!list.includes(folder.id)) { list.push(folder.id); added++; }
+  }
+  saveOrg(); buildFolderFilter(); render();
+  toast(`Added ${added} item${added === 1 ? '' : 's'} to “${folder.name}”`);
+}
+function folderRowHtml(f, { addMode }) {
+  const n = Object.values(org.assignments).filter((l) => l.includes(f.id)).length;
+  return `<div class="folder-row">
+    <button class="folder-main" data-folder="${escapeHtml(f.id)}">${addMode ? '📁' : '📂'} ${escapeHtml(f.name)}
+      <span class="month-count">${n} item${n === 1 ? '' : 's'}</span></button>
+    <button class="icon-btn folder-tool" data-rename="${escapeHtml(f.id)}" aria-label="Rename ${escapeHtml(f.name)}" title="Rename">✎</button>
+    <button class="icon-btn folder-tool" data-delete-folder="${escapeHtml(f.id)}" aria-label="Delete folder ${escapeHtml(f.name)}" title="Delete folder (items are kept)">🗑</button>
+  </div>`;
+}
+function renderFolderLists() {
+  const empty = '<p class="sheet-note">No folders yet — create one below.</p>';
+  els.folderList.innerHTML = org.folders.length
+    ? org.folders.map((f) => folderRowHtml(f, { addMode: true })).join('') : empty;
+  els.organizeFolderList.innerHTML = org.folders.length
+    ? org.folders.map((f) => folderRowHtml(f, { addMode: false })).join('') : empty;
+  $('#folderSheetNote').textContent =
+    `${selectedIds.size} selected item${selectedIds.size === 1 ? '' : 's'} — tap a folder to add.`;
+  $('#removeFromFolder').hidden = !state.view.startsWith('folder:');
+  $('#trashCount').textContent = Object.keys(org.hidden).length;
+}
+function openSheet(dlg) {
+  renderFolderLists();
+  if (typeof dlg.showModal === 'function') { if (!dlg.open) dlg.showModal(); }
+  else dlg.setAttribute('open', '');
+}
+const closeSheet = (dlg) => { if (dlg.open) dlg.close(); else dlg.removeAttribute('open'); };
+
+function downloadBlob(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const selectedItems = () => [...selectedIds].map(itemById).filter(Boolean);
+
+function wireOrganize() {
+  els.selectBtn.addEventListener('click', () => setSelectMode(!selectMode));
+  els.folderFilter.addEventListener('change', () => {
+    state.view = els.folderFilter.value; selectedIds.clear(); refreshTileSelection(); render();
+  });
+  els.organizeBtn.addEventListener('click', () => openSheet(els.organizeSheet));
+  document.querySelectorAll('[data-close]').forEach((b) =>
+    b.addEventListener('click', () => closeSheet(b.closest('dialog'))));
+  for (const dlg of [els.folderSheet, els.organizeSheet])
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) closeSheet(dlg); });
+
+  $('#actDone').addEventListener('click', () => setSelectMode(false));
+  $('#actClear').addEventListener('click', () => { selectedIds.clear(); refreshTileSelection(); });
+  $('#actFolder').addEventListener('click', () => openSheet(els.folderSheet));
+  $('#actFav').addEventListener('click', () => {
+    const sel = selectedItems(), target = !sel.every(isFav);
+    const before = { ...org.favorites };
+    sel.forEach((i) => { org.favorites[i.id] = target; });
+    saveOrg(); render(); refreshTileSelection();
+    toast(target ? `Favorited ${sel.length}` : `Unfavorited ${sel.length}`,
+      () => { org.favorites = before; saveOrg(); render(); refreshTileSelection(); });
+  });
+  $('#actHide').addEventListener('click', () => {
+    const sel = selectedItems(), restoring = state.view === 'trash';
+    const before = { ...org.hidden };
+    sel.forEach((i) => {
+      if (restoring) delete org.hidden[i.id];
+      else org.hidden[i.id] = new Date().toISOString();
+    });
+    saveOrg(); buildFolderFilter(); selectedIds.clear(); render(); refreshTileSelection();
+    toast(restoring ? `Restored ${sel.length} from trash`
+                    : `Hid ${sel.length} — in Trash, originals kept`,
+      () => { org.hidden = before; saveOrg(); buildFolderFilter(); render(); });
+  });
+  $('#actDownload').addEventListener('click', async () => {
+    const sel = selectedItems();
+    toast(`Downloading ${sel.length} original${sel.length === 1 ? '' : 's'} — allow multiple downloads if asked`);
+    for (const item of sel) { // sequential so presign + browser keep up
+      const a = document.createElement('a');
+      a.href = resolveMediaUrl(item.originalUrl || item.thumbUrl, { download: true });
+      a.download = item.filename || 'download';
+      document.body.append(a); a.click(); a.remove();
+      await new Promise((r) => setTimeout(r, 650));
+    }
+  });
+  $('#actShare').addEventListener('click', async () => {
+    const sel = selectedItems();
+    const payload = { exportedAt: new Date().toISOString(), count: sel.length,
+      items: sel.map((i) => ({ id: i.id, filename: i.filename, takenAt: i.takenAt, type: i.type })) };
+    const text = sel.map((i) => `${i.filename} (${i.takenAt.slice(0, 10)})`).join('\n');
+    if (navigator.share) {
+      try { await navigator.share({ title: `Photo Diary selection (${sel.length})`, text }); return; }
+      catch { /* user cancelled or unsupported payload: fall through to file */ }
+    }
+    downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
+      'photo-diary-selection.json');
+    toast('Selection list downloaded as JSON');
+  });
+
+  const onFolderListClick = (addMode) => (e) => {
+    const rename = e.target.closest('[data-rename]');
+    const del = e.target.closest('[data-delete-folder]');
+    const main = e.target.closest('[data-folder]');
+    if (rename) {
+      const f = folderById(rename.dataset.rename);
+      const name = prompt('Rename folder', f.name)?.trim().slice(0, 60);
+      if (name) { f.name = name; saveOrg(); buildFolderFilter(); renderFolderLists(); }
+    } else if (del) {
+      const f = folderById(del.dataset.deleteFolder);
+      if (!confirm(`Delete folder “${f.name}”? Items themselves are kept.`)) return;
+      org.folders = org.folders.filter((x) => x.id !== f.id);
+      for (const id of Object.keys(org.assignments)) {
+        org.assignments[id] = org.assignments[id].filter((x) => x !== f.id);
+        if (!org.assignments[id].length) delete org.assignments[id];
+      }
+      if (state.view === 'folder:' + f.id) state.view = 'all';
+      saveOrg(); buildFolderFilter(); renderFolderLists(); render();
+      toast(`Folder “${f.name}” deleted — items kept`);
+    } else if (main) {
+      const f = folderById(main.dataset.folder);
+      if (addMode) { addSelectedToFolder(f); closeSheet(els.folderSheet); }
+      else {
+        state.view = 'folder:' + f.id; buildFolderFilter(); closeSheet(els.organizeSheet); render();
+      }
+    }
+  };
+  els.folderList.addEventListener('click', onFolderListClick(true));
+  els.organizeFolderList.addEventListener('click', onFolderListClick(false));
+  $('#newFolderForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = createFolder($('#newFolderName').value);
+    $('#newFolderName').value = '';
+    if (f) { addSelectedToFolder(f); closeSheet(els.folderSheet); }
+  });
+  $('#orgNewFolderForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (createFolder($('#orgNewFolderName').value)) renderFolderLists();
+    $('#orgNewFolderName').value = '';
+  });
+  $('#removeFromFolder').addEventListener('click', () => {
+    const fid = state.view.slice(7);
+    for (const id of selectedIds) {
+      if (org.assignments[id]) {
+        org.assignments[id] = org.assignments[id].filter((x) => x !== fid);
+        if (!org.assignments[id].length) delete org.assignments[id];
+      }
+    }
+    saveOrg(); buildFolderFilter(); selectedIds.clear(); closeSheet(els.folderSheet);
+    render(); refreshTileSelection(); toast('Removed from folder');
+  });
+  $('#viewTrash').addEventListener('click', () => {
+    state.view = 'trash'; buildFolderFilter(); closeSheet(els.organizeSheet); render();
+  });
+  $('#exportOrg').addEventListener('click', () => {
+    downloadBlob(new Blob([JSON.stringify(org, null, 2)], { type: 'application/json' }),
+      'photo-diary-organize.json');
+    toast('Organization exported — keep it with your backups');
+  });
+  $('#importOrg').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      const incoming = sanitizeOrg(JSON.parse(await file.text()));
+      if (!confirm(`Replace current organization with the imported file?\n` +
+        `${incoming.folders.length} folders, ${Object.keys(incoming.hidden).length} hidden, ` +
+        `${Object.keys(incoming.favorites).length} favorite overrides.`)) return;
+      org = incoming; saveOrg(); buildFolderFilter(); renderFolderLists(); render();
+      toast('Organization imported');
+    } catch (err) { toast(`Import failed: ${err.message}`); }
+  });
+  els.lbFav.addEventListener('click', () => {
+    const item = lbList[current]; if (!item) return;
+    org.favorites[item.id] = !isFav(item); saveOrg(); showCurrent(); render();
+  });
+}
+
+/* Long-press a tile to enter select mode; drag across tiles to paint a
+   selection; shift-click for a range. Vertical touch scroll still works
+   (tiles keep touch-action: pan-y) — drag sideways/diagonally to select. */
+let pressTimer = null, dragSelect = null, suppressTileClickUntil = 0;
+function tileFromEvent(e) { return e.target.closest?.('.tile[data-id]'); }
+function onTilePointerDown(e) {
+  const tile = tileFromEvent(e);
+  if (!tile || e.button > 0) return;
+  if (selectMode) {
+    dragSelect = { target: !selectedIds.has(tile.dataset.id), moved: false, startId: tile.dataset.id };
+    return;
+  }
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(() => {
+    setSelectMode(true);
+    setSelected(tile.dataset.id, true);
+    dragSelect = { target: true, moved: true, startId: tile.dataset.id };
+    suppressTileClickUntil = Date.now() + 600;
+    navigator.vibrate?.(15);
+  }, 450);
+}
+function onTilePointerMove(e) {
+  if (!dragSelect) { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 12) clearTimeout(pressTimer); return; }
+  const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.tile[data-id]');
+  if (el && el.dataset.id !== dragSelect.startId) {
+    dragSelect.moved = true;
+    setSelected(el.dataset.id, dragSelect.target);
+    suppressTileClickUntil = Date.now() + 600;
+  }
+}
+function onTilePointerUp() {
+  clearTimeout(pressTimer);
+  if (dragSelect?.moved) suppressTileClickUntil = Date.now() + 600;
+  dragSelect = null;
+}
+for (const root of [els.timeline, els.onThisDay]) {
+  root.addEventListener('pointerdown', onTilePointerDown);
+  root.addEventListener('pointermove', onTilePointerMove);
+  root.addEventListener('pointerup', onTilePointerUp);
+  root.addEventListener('pointercancel', onTilePointerUp);
+  root.addEventListener('contextmenu', (e) => { if (tileFromEvent(e)) e.preventDefault(); });
+}
+wireOrganize();
+
 /* ---------------- events ---------------- */
 
 function tileClick(e) {
+  const monthSel = e.target.closest('[data-select-month]');
+  if (monthSel) {
+    if (!selectMode) setSelectMode(true);
+    const monthItems = visible.filter((i) => i.takenAt.startsWith(monthSel.dataset.selectMonth));
+    const allOn = monthItems.every((i) => selectedIds.has(i.id));
+    monthItems.forEach((i) => allOn ? selectedIds.delete(i.id) : selectedIds.add(i.id));
+    refreshTileSelection();
+    return;
+  }
   const play = e.target.closest('.month-play');
   if (play) {
     const monthItems = visible.filter((i) => i.takenAt.startsWith(play.dataset.month));
@@ -572,6 +937,17 @@ function tileClick(e) {
   }
   const tile = e.target.closest('.tile');
   if (!tile) return;
+  if (Date.now() < suppressTileClickUntil) return; // long-press / drag-select
+  if (selectMode) {
+    const idx = Number(tile.dataset.idx);
+    if (e.shiftKey && lastSelectedIdx != null && tile.dataset.list === 'visible') {
+      const [a, b] = [Math.min(lastSelectedIdx, idx), Math.max(lastSelectedIdx, idx)];
+      visible.slice(a, b + 1).forEach((i) => selectedIds.add(i.id));
+      refreshTileSelection();
+    } else toggleSelected(tile.dataset.id);
+    lastSelectedIdx = idx;
+    return;
+  }
   const list = tile.dataset.list === 'otd' ? otdItems : visible;
   openLightbox(Number(tile.dataset.idx), tile, list);
 }
@@ -605,8 +981,8 @@ els.typeFilters.addEventListener('click', (e) => {
 });
 els.year.addEventListener('change', () => { state.year = els.year.value; render(); });
 $('#resetFilters').addEventListener('click', () => {
-  state.query = ''; state.type = 'all'; state.year = 'all';
-  els.search.value = ''; els.year.value = 'all'; els.clearSearch.hidden = true;
+  state.query = ''; state.type = 'all'; state.year = 'all'; state.view = 'all';
+  els.search.value = ''; els.year.value = 'all'; els.folderFilter.value = 'all'; els.clearSearch.hidden = true;
   els.typeFilters.querySelectorAll('.chip').forEach((c) => {
     c.classList.toggle('active', c.dataset.type === 'all');
     c.setAttribute('aria-pressed', String(c.dataset.type === 'all'));
@@ -630,6 +1006,14 @@ els.lightbox.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (els.lightbox.hidden) {
+    if (e.key === 'Escape' && selectMode) { setSelectMode(false); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && selectMode &&
+        document.activeElement !== els.search) {
+      e.preventDefault();
+      visible.forEach((i) => selectedIds.add(i.id));
+      refreshTileSelection();
+      return;
+    }
     if (e.key === '/' && document.activeElement !== els.search) {
       e.preventDefault(); els.search.focus();
     }
