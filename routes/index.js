@@ -1,5 +1,8 @@
 const express = require('express');
 const saipemOgBase64 = require('./saipem-og-data');
+const melodyOgBase64 = require('./melody-og-data');
+const atlasOgBase64 = require('./atlas-og-data');
+const swingpayOgBase64 = require('./swingpay-og-data');
 
 const router = express.Router();
 
@@ -11,10 +14,41 @@ router.get('/', (req, res) => {
   });
 });
 
-// Short paths for LinkedIn Featured etc.: land on the homepage section.
-for (const section of ['melody', 'saipem', 'atlas-house', 'swingpay']) {
+// Short paths for LinkedIn Featured etc. Serve the landing page directly
+// at the path (200, no redirect — LinkedIn canonicalises redirects, query
+// strings and #fragments back to the site root). The page script reads the
+// path and scrolls to the matching work section; each path carries its own
+// title/description/OG image so preview cards stay distinct.
+const sectionPages = {
+  'melody': {
+    pageTitle: "Melody — WhatsApp AI Assistant | Chuka Okoro",
+    pageDescription: "Meet Melody: a WhatsApp AI assistant for booking conversations, built to answer enquiries and guide guests through bookings.",
+    ogImage: '/img/redesign/melody-og.jpg',
+    ogImageAlt: 'Melody, a friendly WhatsApp AI assistant'
+  },
+  'saipem': {
+    pageTitle: "Saipem Experience — Chuka Okoro",
+    pageDescription: "Chuka Okoro at Saipem: Deputy Technical Manager (Oct 2022 — Dec 2024) and Technical Officer (Apr 2018 — Sep 2021). Fleet cost reporting, forecasting and delivery tracking for industrial projects in Nigeria.",
+    ogImage: '/img/redesign/saipem-og.jpg',
+    ogImageAlt: 'Chuka in safety helmet and goggles at a Saipem construction site'
+  },
+  'atlas-house': {
+    pageTitle: "Atlas House — Chuka Okoro",
+    pageDescription: "Atlas House: a direct-booking website and operations system for shortlet apartments, with automated guest confirmations, receipts and reminders.",
+    ogImage: '/img/redesign/atlas-og.jpg',
+    ogImageAlt: 'Atlas House apartment living room'
+  },
+  'swingpay': {
+    pageTitle: "SwingPay — Chuka Okoro",
+    pageDescription: "SwingPay is a fintech simulation by Chuka Okoro: wallet, transfers, referrals, admin dashboard and an audit trail for every movement of money.",
+    ogImage: '/img/redesign/swingpay-og.jpg',
+    ogImageAlt: 'SwingPay dashboard'
+  }
+};
+
+for (const [section, meta] of Object.entries(sectionPages)) {
   router.get(`/${section}`, (req, res) => {
-    res.redirect(302, `/?section=${section}`);
+    res.render('index', { ...meta, canonicalPath: `/${section}` });
   });
 }
 
@@ -36,15 +70,23 @@ router.get('/experience/saipem', (req, res) => {
   });
 });
 
-// Real JPEG for social preview cards (LinkedIn Featured etc.).
-const saipemOgImage = Buffer.from(saipemOgBase64, 'base64');
-router.get('/img/redesign/saipem-og.jpg', (req, res) => {
-  res.set({
-    'Content-Type': 'image/jpeg',
-    'Content-Length': saipemOgImage.length,
-    'Cache-Control': 'public, max-age=31536000, immutable'
+// Real JPEGs for social preview cards (LinkedIn Featured etc.).
+const ogImages = {
+  'saipem-og.jpg': saipemOgBase64,
+  'melody-og.jpg': melodyOgBase64,
+  'atlas-og.jpg': atlasOgBase64,
+  'swingpay-og.jpg': swingpayOgBase64
+};
+for (const [name, base64] of Object.entries(ogImages)) {
+  const image = Buffer.from(base64, 'base64');
+  router.get(`/img/redesign/${name}`, (req, res) => {
+    res.set({
+      'Content-Type': 'image/jpeg',
+      'Content-Length': image.length,
+      'Cache-Control': 'public, max-age=31536000, immutable'
+    });
+    res.send(image);
   });
-  res.send(saipemOgImage);
-});
+}
 
 module.exports = router;
