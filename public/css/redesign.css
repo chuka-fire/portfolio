@@ -25,7 +25,9 @@ p{margin:0 0 18px;color:#d8d5cc}
 .navlinks a.nav-cta{color:#101010;background:var(--lime);padding:9px 16px;font-weight:700}
 .menu-btn{display:none;background:none;border:1px solid var(--line);color:var(--ink);padding:8px 14px;font-family:"Space Mono",monospace;text-transform:uppercase;cursor:pointer}
 .hero{padding:84px 0 0;border-top:0}
-.hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:end;margin-top:48px}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:start}
+.hero-copy h1{font-size:clamp(48px,6vw,88px)}
+.hero-copy .lede{margin-top:28px}
 .hero-img img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:top center;filter:saturate(.92)}
 .btn{display:inline-block;background:var(--lime);color:#101010;font-family:"Space Mono",monospace;font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;padding:15px 26px;margin:14px 12px 0 0;border:1px solid var(--lime)}
 .btn:hover{background:transparent;color:var(--lime)}
