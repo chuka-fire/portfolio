@@ -41,8 +41,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (n) n.addEventListener('click', e => { if (e.target.tagName === 'A') n.classList.remove('open'); });
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); }), { threshold: .12 });
   document.querySelectorAll('.reveal').forEach(el => io.observe(el));
-  const section = new URLSearchParams(window.location.search).get('section');
   const sections = ['melody', 'saipem', 'atlas-house', 'swingpay'];
+  const pathSection = window.location.pathname.replace(/^\/|\/$/g, '');
+  const section = new URLSearchParams(window.location.search).get('section')
+    || (sections.includes(pathSection) ? pathSection : null);
   if (sections.includes(section)) {
     const target = document.getElementById(section);
     if (target) {
