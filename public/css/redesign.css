@@ -85,3 +85,12 @@ footer .social-icons{margin-top:0}
  .navlinks.open{display:flex}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.demo-form{margin-top:56px;border:1px solid var(--line);background:var(--card);padding:40px;max-width:760px}
+.demo-form h3{font-size:30px;margin-bottom:14px}
+.demo-form p{color:var(--muted);margin:0 0 28px}
+.demo-form label{display:block;font-family:"Space Mono",monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:20px}
+.demo-form input,.demo-form textarea{display:block;width:100%;margin-top:8px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:16px;padding:14px 16px;text-transform:none;letter-spacing:normal}
+.demo-form input:focus,.demo-form textarea:focus{outline:2px solid var(--lime);outline-offset:2px}
+.demo-form button{cursor:pointer}
+@media(max-width:900px){.demo-form{padding:28px 22px}}
