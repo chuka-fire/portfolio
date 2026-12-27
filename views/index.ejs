@@ -1,20 +1,4 @@
-<!DOCTYPE html>
-<html class="no-js" lang="en">
-  <%- include('partials/head', { pageTitle: pageTitle }) %>
-  <body id="bdy" class="scroll-style hero-landing">
-    <%- include('partials/navbar') %>
-
-    <main class="main">
-      <%- include('partials/hero') %>
-      <%- include('partials/about') %>
-      <%- include('partials/what-i-build') %>
-      <%- include('partials/projects') %>
-      <%- include('partials/contact') %>
-    </main>
-
-    <div class="clearfix"></div>
-
-    <%- include('partials/footer') %>
-    <%- include('partials/scripts') %>
-  </body>
-</html>
+<!DOCTYPE html><html lang="en"><%- include('partials/head',{pageTitle:pageTitle}) %><body>
+<%- include('partials/navbar') %><main>
+<%- include('partials/hero') %><%- include('partials/what-i-build') %><%- include('partials/projects') %><%- include('partials/experience') %><%- include('partials/about') %><%- include('partials/contact') %>
+</main><%- include('partials/footer') %><%- include('partials/scripts') %></body></html>

@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('path');
 
 const indexRouter = require('./routes/index');
+const demoRequestRouter = require('./routes/demo-request');
 const { diaryAuth, presignHandler } = require('./routes/diary');
 
 const app = express();
@@ -20,6 +21,7 @@ app.get('/diary/', (req, res) =>
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+app.use('/api/demo-request', demoRequestRouter);
 app.use('/', indexRouter);
 
 module.exports = app;

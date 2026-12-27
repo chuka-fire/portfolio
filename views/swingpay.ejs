@@ -1,157 +1,38 @@
 <!DOCTYPE html>
-<html class="no-js" lang="en">
-  <%- include('partials/head', { pageTitle: pageTitle }) %>
-  <body id="bdy" class="scroll-style sp-detail-page">
-    <%- include('partials/navbar') %>
+<html lang="en">
+<%- include('partials/head', { pageTitle: pageTitle }) %>
+<body>
+<%- include('partials/navbar') %>
+<main>
+<section class="sp-hero"><div class="wrap">
+<p class="eyebrow"><a class="sp-back" href="/#work">← Featured work</a> &nbsp;/&nbsp; /04 — Product build</p>
+<h1 class="sp-title">Swing<em>Pay</em></h1>
+<p class="lede">A complete fintech simulation — wallet, transfers, referrals, admin dashboard and an audit trail for every movement of money. Play money, real engineering.</p>
+<a class="btn" href="https://swing-pay-demo.vercel.app" target="_blank" rel="noopener">Live demo</a>
+</div></section>
 
-    <main class="main">
+<section class="alt"><div class="wrap sp-grid">
+<div class="sp-shot"><img src="/img/redesign/swingpay-dashboard.svg" alt="SwingPay main dashboard" loading="lazy"></div>
+<div><p class="num">What it does</p><h3>Money moves.<br>Nothing hides.</h3>
+<ul class="sp-list"><li>Users manage balances and transfer funds</li><li>Every transaction is validated server-side and logged</li><li>Admins control balances with full audit visibility</li></ul></div>
+</div></section>
 
-      <!-- Band 1: Page Header (white) -->
-      <section class="sp-band sp-hero-band">
-        <div class="container">
-          <div class="row">
-            <div class="col-xl-8 offset-xl-2">
-              <nav class="sp-breadcrumb-nav" aria-label="breadcrumb">
-                <a href="/#work">Projects</a>
-                <span> / </span>
-                <span>SwingPay</span>
-              </nav>
-              <div class="site-title mb-0 text-center">
-                <h5 class="about-sub-title def">Featured Project</h5>
-                <h2 class="mb-0">SwingPay</h2>
-                <p class="mt-20">Backend-driven fintech system simulating real transaction flows, role-based control, and audit logging.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+<section><div class="wrap"><p class="eyebrow">Under the hood</p><h2 class="h2-small">Decisions, not<br>defaults.</h2>
+<div class="sp-cards">
+<article class="sp-card reveal"><h3>Engineering decisions</h3><ul class="sp-list"><li>Session-based auth for control and simplicity</li><li>Every balance change logged — no silent updates</li><li>Role-based middleware separates admin and user</li><li>Transfer validation enforced server-side</li></ul></article>
+<article class="sp-card reveal"><h3>System design</h3><ul class="sp-list"><li>Wallet with credit, debit and transfer flows</li><li>Dual transaction logging — sender and receiver</li><li>Admin balance adjustments, fully audited</li></ul></article>
+<article class="sp-card reveal"><h3>Key features</h3><ul class="sp-list"><li>Transaction history with filters</li><li>Referral rewards</li><li>Admin dashboard with metrics</li><li>Audit logging for all actions</li></ul></article>
+<article class="sp-card reveal"><h3>How it was built</h3><p>An agentic coding workflow, directed end to end: product logic, APIs, data, admin controls and deployment — with every movement of money audited.</p></article>
+</div></div></section>
 
-      <!-- Band 2: Hero (light gray) -->
-      <section class="sp-band sp-band-alt">
-        <div class="container">
-          <div class="row g-5 align-items-center">
-            <div class="col-xl-7">
-              <div class="sp-shot-card">
-                <img src="https://raw.githubusercontent.com/chuka-fire/swing-pay-demo/main/public/screenshots/dashboard.png" alt="SwingPay main dashboard" class="swingpay-shot">
-              </div>
-            </div>
-            <div class="col-xl-5">
-              <h4 class="mb-20">What It Does</h4>
-              <ul class="sp-case-list sp-what-list mb-0">
-                <li>Users manage balances and transfer funds</li>
-                <li>Every transaction is validated and logged</li>
-                <li>Admins control balances with full audit visibility</li>
-              </ul>
-              <div class="about-btns mt-30">
-                <a href="https://swing-pay-demo.onrender.com" target="_blank" rel="noopener" class="tm-btn-2">
-                  Live Demo <i class="fas fa-external-link-alt"></i>
-                </a>
-                <a href="https://github.com/chuka-fire/swing-pay-demo" target="_blank" rel="noopener" class="tm-btn-2">
-                  <i class="fab fa-github"></i> Source Code
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Band 3: Detail Cards (white) -->
-      <section class="sp-band">
-        <div class="container">
-          <div class="row g-5 align-items-stretch">
-            <div class="col-xl-6">
-              <div class="service-box h-100 sp-case-card sp-case-card-highlight">
-                <div class="service-content">
-                  <h4>Engineering Decisions</h4>
-                  <ul class="sp-case-list mb-0">
-                    <li>Session-based auth instead of JWT for control and simplicity</li>
-                    <li>Every balance change logged as a transaction (no silent updates)</li>
-                    <li>Role-based middleware for admin/user separation</li>
-                    <li>Transfer validation enforced server-side</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-            <div class="col-xl-6">
-              <div class="service-box h-100 sp-case-card">
-                <div class="service-content">
-                  <h4>System Design</h4>
-                  <ul class="sp-case-list mb-0">
-                    <li>Wallet system with credit, debit, transfer flows</li>
-                    <li>Dual transaction logging (sender + receiver)</li>
-                    <li>Admin-controlled balance adjustments</li>
-                    <li>Full audit trail for all admin actions</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-            <div class="col-xl-6">
-              <div class="service-box h-100 sp-case-card">
-                <div class="service-content">
-                  <h4>Tech Stack</h4>
-                  <p class="sp-tech-inline mb-0">Node.js · Express · MongoDB · EJS</p>
-                </div>
-              </div>
-            </div>
-            <div class="col-xl-6">
-              <div class="service-box h-100 sp-case-card">
-                <div class="service-content">
-                  <h4>Key Features</h4>
-                  <ul class="sp-case-list mb-0">
-                    <li>Wallet system (credit, debit, transfer)</li>
-                    <li>Transaction history with filters</li>
-                    <li>Referral reward system ($10 per signup)</li>
-                    <li>Admin dashboard with metrics</li>
-                    <li>Audit logging for all actions</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Band 4: Admin Demo (light gray) -->
-      <section class="sp-band sp-band-alt">
-        <div class="container">
-          <div class="row g-5 align-items-center">
-            <div class="col-xl-6">
-              <div class="sp-shot-stack">
-                <div class="sp-shot-card">
-                  <img src="https://raw.githubusercontent.com/chuka-fire/swing-pay-demo/main/public/screenshots/admin.png" alt="SwingPay admin panel" class="swingpay-shot">
-                </div>
-              </div>
-            </div>
-            <div class="col-xl-6">
-              <h4 class="mb-20">What This Proves</h4>
-              <ul class="sp-case-list swingpay-feature-list-tight mb-0">
-                <li>Built full MVC backend architecture</li>
-                <li>Designed transaction-safe system (no silent state changes)</li>
-                <li>Implemented role-based access control</li>
-                <li>Structured codebase for scalability</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Band 5: CTA Strip (dark) -->
-      <section class="sp-cta-band">
-        <div class="container text-center">
-          <a href="https://swing-pay-demo.onrender.com" target="_blank" rel="noopener" class="tm-btn-2 swingpay-cta-main">
-            View Live Demo <i class="fas fa-external-link-alt"></i>
-          </a>
-          <a href="https://github.com/chuka-fire/swing-pay-demo" target="_blank" rel="noopener" class="tm-btn-2 swingpay-cta-secondary">
-            <i class="fab fa-github"></i> Source Code
-          </a>
-        </div>
-      </section>
-
-    </main>
-
-    <div class="clearfix"></div>
-
-    <%- include('partials/footer') %>
-    <%- include('partials/scripts') %>
-  </body>
+<section class="alt"><div class="wrap sp-grid">
+<div><p class="num">Worth a closer look</p><h3>Serious plumbing,<br>friendly surface.</h3>
+<ul class="sp-list"><li>Full MVC backend architecture</li><li>Transaction-safe design — no silent state changes</li><li>Role-based access control</li><li>A codebase structured to scale</li></ul>
+<a class="btn" href="https://swing-pay-demo.vercel.app" target="_blank" rel="noopener">View live demo</a><a class="btn ghost" href="/#work">Back to work</a></div>
+<div class="sp-shot"><img src="/img/redesign/swingpay-admin.svg" alt="SwingPay admin panel" loading="lazy"></div>
+</div></section>
+</main>
+<%- include('partials/footer') %>
+<%- include('partials/scripts') %>
+</body>
 </html>
