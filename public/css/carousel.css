@@ -1,0 +1,16 @@
+.carousel{position:relative;overflow:hidden;border-radius:16px;background:#fff}
+.carousel-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.carousel-track::-webkit-scrollbar{display:none}
+.carousel-slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.carousel-slide img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px}
+.carousel-brand{aspect-ratio:4/3;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:16px}
+.carousel-btn{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:1px solid rgba(16,26,51,.15);background:rgba(255,255,255,.94);color:#101a33;font-size:28px;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 18px rgba(16,26,51,.18);z-index:2}
+.carousel-btn.prev{left:10px}.carousel-btn.next{right:10px}
+.carousel-btn:focus-visible,.carousel-dot:focus-visible{outline:3px solid #245bff;outline-offset:2px}
+.carousel-btn:disabled{opacity:.35;cursor:default}
+.carousel-dots{display:flex;justify-content:center;gap:8px;padding:10px 0 2px}
+.carousel-dot{width:10px;height:10px;border-radius:50%;border:0;background:#c7cede;cursor:pointer;padding:0}
+.carousel-dot[aria-selected="true"]{background:#245bff;transform:scale(1.25)}
+.gallery-single{grid-template-columns:1fr}
+@media(max-width:860px){.carousel-btn{width:38px;height:38px}}
+@media(prefers-reduced-motion:reduce){.carousel-track{scroll-behavior:auto}}
