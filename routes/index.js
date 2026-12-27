@@ -3,6 +3,7 @@ const saipemOgBase64 = require('./saipem-og-data');
 const melodyOgBase64 = require('./melody-og-data');
 const atlasOgBase64 = require('./atlas-og-data');
 const swingpayOgBase64 = require('./swingpay-og-data');
+const homeOgBase64 = require('./home-og-data');
 
 const router = express.Router();
 
@@ -10,7 +11,9 @@ router.get('/', (req, res) => {
   res.render('index', {
     pageTitle: "Chuka Okoro — Business Operations & AI Automation, Berlin",
     canonicalPath: '/',
-    pageDescription: "A friendly tour of Chuka Okoro's work: Atlas House, a WhatsApp AI assistant, booking platforms and operational automation. Berlin-based."
+    pageDescription: "A friendly tour of Chuka Okoro's work: Atlas House, a WhatsApp AI assistant, booking platforms and operational automation. Berlin-based.",
+    ogImage: '/img/redesign/home-og.jpg',
+    ogImageAlt: 'Chuka Okoro at his desk with laptop and AI assistant'
   });
 });
 
@@ -75,7 +78,8 @@ const ogImages = {
   'saipem-og.jpg': saipemOgBase64,
   'melody-og.jpg': melodyOgBase64,
   'atlas-og.jpg': atlasOgBase64,
-  'swingpay-og.jpg': swingpayOgBase64
+  'swingpay-og.jpg': swingpayOgBase64,
+  'home-og.jpg': homeOgBase64
 };
 for (const [name, base64] of Object.entries(ogImages)) {
   const image = Buffer.from(base64, 'base64');
