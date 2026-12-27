@@ -1,6 +1,4 @@
 const express = require('express');
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 
 const router = express.Router();
@@ -41,15 +39,14 @@ function validate(body) {
   return { value: { name, email, message } };
 }
 
-// Durable delivery, in order:
-// 1. DEMO_REQUEST_WEBHOOK_URL — POST the submission as JSON to that endpoint
-//    (e.g. a form-backend / automation webhook). Optional bearer token via
-//    DEMO_REQUEST_WEBHOOK_TOKEN. Success only on a 2xx response.
-// 2. Otherwise append one JSON line to DEMO_REQUEST_STORE_PATH, or
-//    data/demo-requests.jsonl next to the app (gitignored, never served:
-//    it lives outside public/). On hosts with a read-only filesystem
-//    (e.g. Vercel serverless without a webhook configured) the write fails
-//    and the visitor gets an honest error instead of a fake success.
+// Forwarding, in order:
+// 1. DEMO_REQUEST_WEBHOOK_URL — POST the submission as JSON to that endpoint.
+//    Optional bearer token via DEMO_REQUEST_WEBHOOK_TOKEN. Success only 2xx.
+// 2. Otherwise FormSubmit AJAX relay forwards it as email to
+//    DEMO_REQUEST_TO_EMAIL (server-side only; never sent to the browser).
+//    The default inbox below is assembled from parts to avoid plain-text
+//    scraping; set the env var in Vercel to change it without a code edit.
+//    Success only when the relay confirms acceptance.
 async function store(submission) {
   const webhook = process.env.DEMO_REQUEST_WEBHOOK_URL;
   if (webhook) {
@@ -61,19 +58,42 @@ async function store(submission) {
       method: 'POST',
       headers,
       body: JSON.stringify(submission),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`webhook responded ${res.status}`);
     return 'webhook';
   }
-  const file =
-    process.env.DEMO_REQUEST_STORE_PATH ||
-    path.join(__dirname, '..', 'data', 'demo-requests.jsonl');
-  await fs.promises.mkdir(path.dirname(file), { recursive: true });
-  await fs.promises.appendFile(file, JSON.stringify(submission) + '\n', {
-    mode: 0o600,
-  });
-  return 'file';
+  const to =
+    process.env.DEMO_REQUEST_TO_EMAIL ||
+    ['chuka.okoro.careers', 'gmail.com'].join('@');
+  const res = await fetch(
+    `https://formsubmit.co/ajax/${encodeURIComponent(to)}`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        name: submission.name,
+        email: submission.email,
+        message: submission.message,
+        _replyto: submission.email,
+        _subject: `Portfolio operation enquiry from ${submission.name}`,
+        _template: 'table',
+        _captcha: 'false',
+      }),
+      signal: AbortSignal.timeout(10000),
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  const accepted = data.success === true || data.success === 'true';
+  if (!res.ok || !accepted) {
+    throw new Error(
+      `relay responded ${res.status}: ${data.message || 'not accepted'}`
+    );
+  }
+  return 'email-relay';
 }
 
 router.post(
@@ -103,11 +123,11 @@ router.post(
     try {
       await store(submission);
     } catch (err) {
-      console.error('demo-request store failed:', err.message);
+      console.error('demo-request forward failed:', err.message);
       return res.status(503).json({
         ok: false,
         error:
-          'Your message could not be saved just now. Please try again in a little while.',
+          'Your message could not be sent just now. Please try again in a little while.',
       });
     }
     return res.status(201).json({ ok: true });
