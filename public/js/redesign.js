@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const status = f.querySelector('.form-status');
     const btn = f.querySelector('button[type="submit"]');
     const d = new FormData(f);
+    const payload = { name: d.get('name'), email: d.get('email'), message: d.get('message'), website: d.get('website') || '' };
     btn.disabled = true;
     status.className = 'form-status';
     status.textContent = 'Sending…';
@@ -17,14 +18,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/demo-request', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          name: d.get('name'),
-          email: d.get('email'),
-          message: d.get('message'),
-          website: d.get('website') || ''
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 503) {
+        const subject = encodeURIComponent('Portfolio operation enquiry from ' + payload.name);
+        const body = encodeURIComponent('Name: ' + payload.name + '\nEmail: ' + payload.email + '\n\n' + payload.message);
+        window.location.href = 'mailto:chukwuka.okoro@code.berlin?subject=' + subject + '&body=' + body;
+        status.textContent = 'Your email app should open with your message addressed to chukwuka.okoro@code.berlin — please press send there.';
+        return;
+      }
       if (!res.ok || !data.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
       f.reset();
       status.textContent = 'Thank you — your message has been received.';
