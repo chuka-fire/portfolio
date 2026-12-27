@@ -11,6 +11,13 @@ router.get('/', (req, res) => {
   });
 });
 
+// Short paths for LinkedIn Featured etc.: land on the homepage section.
+for (const section of ['melody', 'saipem', 'atlas-house', 'swingpay']) {
+  router.get(`/${section}`, (req, res) => {
+    res.redirect(302, `/?section=${section}`);
+  });
+}
+
 router.get('/projects/swingpay', (req, res) => {
   res.render('swingpay', {
     pageTitle: "SwingPay — Chuka Okoro",
