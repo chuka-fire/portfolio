@@ -41,4 +41,15 @@ document.addEventListener('DOMContentLoaded', () => {
   if (n) n.addEventListener('click', e => { if (e.target.tagName === 'A') n.classList.remove('open'); });
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); }), { threshold: .12 });
   document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+  const section = new URLSearchParams(window.location.search).get('section');
+  const sections = ['melody', 'saipem', 'atlas-house', 'swingpay'];
+  if (sections.includes(section)) {
+    const target = document.getElementById(section);
+    if (target) {
+      target.classList.add('in');
+      const scrollToSection = () => target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      requestAnimationFrame(scrollToSection);
+      window.addEventListener('load', scrollToSection, { once: true });
+    }
+  }
 });
