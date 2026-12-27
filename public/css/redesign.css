@@ -72,3 +72,10 @@ html,body{overflow-x:hidden}
  .btn{display:inline-block;padding:12px 16px}
  section{padding:48px 0}
 }
+
+.social-icons{display:inline-flex;gap:12px;vertical-align:middle;margin-left:14px}
+.social-icons a{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #d8d2c4;background:#fff;color:#0d1730;transition:.2s}
+.social-icons a:hover{background:#1f55ff;color:#fff;transform:translateY(-2px)}
+.social-icons svg{width:20px;height:20px}
+.social-large{margin:18px 0 0}.social-large a{width:56px;height:56px}.social-large svg{width:26px;height:26px}
+footer .social-icons{margin:10px 0 0}
