@@ -18,3 +18,9 @@
 .carousel{box-shadow:0 24px 60px rgba(13,23,48,.12);border:1px solid #e6dfd2}
 
 /* polish */
+
+/* simplified carousel sizing */
+.carousel{min-width:0;width:100%}
+.carousel-slide{min-width:0}
+.carousel-slide img{aspect-ratio:16/10}
+@media(max-width:860px){.carousel-slide img{aspect-ratio:4/3}.carousel{border-radius:20px}.carousel-slide img{border-radius:20px}}

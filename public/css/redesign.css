@@ -48,3 +48,27 @@ section{padding:80px 0}.work{gap:44px;margin:52px 0;padding:28px;background:var(
 .gallery img{border-radius:24px;box-shadow:var(--shadow)}.card{transition:transform .2s,box-shadow .2s}.card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
 @media(max-width:860px){.hero{padding:52px 0}.hero-grid{gap:32px}.hero-img img{height:520px}section{padding:56px 0}.work{padding:20px;margin:36px 0;gap:24px;border-radius:26px}}
 @media(max-width:480px){.hero-img img{height:460px}h1{font-size:2.7rem}.btn{padding:12px 17px}}
+
+/* simplified layout: hero stacks, work cards consistent */
+html,body{overflow-x:hidden}
+.hero-grid>* ,.work>*{min-width:0}
+.hero-img{width:100%;max-width:520px;justify-self:end}
+.hero-img img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:center 18%}
+.work{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center}
+.work .carousel,.work .gallery{order:-1;width:100%;min-width:0}
+.work .gallery-single img{width:100%;aspect-ratio:4/3;object-fit:cover}
+@media(max-width:860px){
+ .hero{padding:40px 0 48px}.hero-grid{grid-template-columns:1fr;gap:28px}
+ .hero-img{max-width:100%;justify-self:stretch;border-radius:28px}
+ .hero-img img{aspect-ratio:4/5;max-height:560px}
+ .avail{gap:8px}.avail span{font-size:.85rem;padding:7px 12px}
+ .work{grid-template-columns:1fr;gap:20px;padding:18px;margin:28px 0;border-radius:24px}
+ .work h3{font-size:1.45rem}.work .btn{margin-bottom:4px}
+}
+@media(max-width:480px){
+ .wrap{width:calc(100% - 32px)}
+ h1{font-size:2.45rem}.lede{font-size:1.05rem}
+ .hero-img img{aspect-ratio:3/4;max-height:520px}
+ .btn{display:inline-block;padding:12px 16px}
+ section{padding:48px 0}
+}
