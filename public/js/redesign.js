@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res.status === 503) {
         const subject = encodeURIComponent('Portfolio operation enquiry from ' + payload.name);
         const body = encodeURIComponent('Name: ' + payload.name + '\nEmail: ' + payload.email + '\n\n' + payload.message);
-        window.location.href = 'mailto:chukwuka.okoro@code.berlin?subject=' + subject + '&body=' + body;
+        window.location.href = 'mailto:chuka.okoro.careers@gmail.com?subject=' + subject + '&body=' + body;
         status.textContent = 'Your email app should open with your message addressed to me — please press send there.';
         return;
       }
